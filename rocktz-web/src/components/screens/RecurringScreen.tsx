@@ -43,6 +43,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { AuthenticatedShell } from "@/components/AuthenticatedShell";
+import { TrainingRequirementBanner } from "@/components/TrainingRequirementBanner";
 import { Select2Field } from "@/components/Select2Field";
 import { MoneyInput } from "@/components/MoneyInput";
 import { PautaBriefingFieldsForm } from "@/components/PautaBriefingFields";
@@ -637,6 +638,8 @@ export function RecurringInner({ embedded: _embedded = false }: { embedded?: boo
           ) : null}
         </div>
       </div>
+
+      {isCreator ? <TrainingRequirementBanner /> : null}
 
       {isAdmin && !companyHydrated ? null : showAgencyData ? (
       <>

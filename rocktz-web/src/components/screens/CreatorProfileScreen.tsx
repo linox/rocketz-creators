@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { BarterDeliveryBadge } from "@/components/BarterDeliveryBadge";
+import { TrainingRequirementBanner } from "@/components/TrainingRequirementBanner";
 import { benefitCouponLine } from "@/lib/benefit-coupon";
 import { safeHttpUrl } from "@/lib/safe-http-url";
 import { intlLocale, normalizeLocale } from "@/i18n/locales";
@@ -2814,6 +2815,7 @@ function ProfileInner() {
             </div>
           ) : showCreatorTabs && tab === "recurring" && hasRecurringWorks ? (
             <div className="flex flex-col gap-6">
+              <TrainingRequirementBanner />
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2.5">
                   <div className="rounded-xl bg-purple-50 p-2.5 text-purple-600"><Repeat size={20} /></div>

@@ -22,16 +22,18 @@ use App\Models\RecurringContract;
 use App\Models\RecurringContractCreator;
 use App\Services\Mail\MailNotifier;
 use App\Services\NotificationService;
+use App\Services\TrainingGate;
 use App\Support\ContentReaction;
 use App\Support\CreatorPrivacy;
 use App\Support\DeliveryMovements;
-use App\Support\PublicationRevert;
 use App\Support\Geo;
 use App\Support\MetricsSyncStatus;
+use App\Support\PublicationRevert;
 use App\Support\RevisionHistory;
 use App\Support\SafeHttpUrl;
 use App\Support\SubmissionVersioning;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -56,6 +58,7 @@ class RecurringContractController extends Controller
     public function __construct(
         private readonly NotificationService $notifications,
         private readonly MailNotifier $mail,
+        private readonly TrainingGate $trainingGate,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -186,6 +189,9 @@ class RecurringContractController extends Controller
         $ids = $data['creator_ids'] ?? [];
         unset($data['creator_ids']);
         $this->assertCompanyCanAssignCreators($request, $ids);
+        foreach ($ids as $creatorId) {
+            $this->trainingGate->assertClear((int) $data['company_id'], (int) $creatorId);
+        }
         if (! $request->user()->canPublishWithoutApproval()) {
             $data['status'] = RecurringContractStatus::PendingAgency;
         } else {
@@ -274,6 +280,12 @@ class RecurringContractController extends Controller
             $data = $this->normalizeCreatorPayment($recurringContract, $data);
         }
         $this->assertCompanyCanAssignCreators($request, [(int) $data['creator_id']], $recurringContract);
+        $alreadyAttached = $recurringContract->recurringContractCreators()
+            ->where('creator_id', $data['creator_id'])
+            ->exists();
+        if (! $alreadyAttached) {
+            $this->trainingGate->assertClear((int) $recurringContract->company_id, (int) $data['creator_id']);
+        }
         $this->publishIfActorCan($request, $recurringContract);
         $row = $recurringContract->recurringContractCreators()->updateOrCreate(
             ['creator_id' => $data['creator_id']],
@@ -690,7 +702,7 @@ class RecurringContractController extends Controller
     }
 
     /**
-     * @return \Closure(\Illuminate\Database\Eloquent\Relations\Relation): void
+     * @return \Closure(Relation): void
      */
     private function excludedPlanningConstraint(?int $creatorId = null): \Closure
     {

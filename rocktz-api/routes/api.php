@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\PostalCodeController;
 use App\Http\Controllers\Api\RecurringContractController;
 use App\Http\Controllers\Api\ResendWebhookController;
 use App\Http\Controllers\Api\ShippingLabelController;
+use App\Http\Controllers\Api\TrainingController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Middleware\ThrottleApiTraffic;
 use Illuminate\Support\Facades\Route;
@@ -154,6 +155,25 @@ Route::middleware(['auth:sanctum', 'actor', 'activity', ThrottleApiTraffic::clas
     Route::get('conversations/{conversation}', [ConversationController::class, 'show']);
     Route::post('conversations/{conversation}/messages', [ConversationController::class, 'reply'])->middleware('throttle:30,1');
     Route::post('conversations/{conversation}/close', [ConversationController::class, 'close'])->middleware('throttle:30,1');
+
+    Route::get('trainings', [TrainingController::class, 'index']);
+    Route::post('trainings', [TrainingController::class, 'store']);
+    Route::get('trainings/{training}/progress', [TrainingController::class, 'roster']);
+    Route::put('trainings/{training}/questions', [TrainingController::class, 'syncQuestions']);
+    Route::post('trainings/{training}/assignments', [TrainingController::class, 'storeAssignments']);
+    Route::delete('trainings/{training}/assignments/{creator}', [TrainingController::class, 'destroyAssignment']);
+    Route::post('trainings/{training}/modules', [TrainingController::class, 'storeModule']);
+    Route::post('trainings/{training}/quiz', [TrainingController::class, 'submitQuiz']);
+    Route::get('trainings/{training}', [TrainingController::class, 'show']);
+    Route::patch('trainings/{training}', [TrainingController::class, 'update']);
+    Route::delete('trainings/{training}', [TrainingController::class, 'destroy']);
+    Route::patch('training-modules/{trainingModule}', [TrainingController::class, 'updateModule']);
+    Route::delete('training-modules/{trainingModule}', [TrainingController::class, 'destroyModule']);
+    Route::post('training-modules/{trainingModule}/lessons', [TrainingController::class, 'storeLesson']);
+    Route::patch('training-lessons/{trainingLesson}', [TrainingController::class, 'updateLesson']);
+    Route::delete('training-lessons/{trainingLesson}', [TrainingController::class, 'destroyLesson']);
+    Route::get('training-lessons/{trainingLesson}/viewers', [TrainingController::class, 'viewers']);
+    Route::post('training-lessons/{trainingLesson}/progress', [TrainingController::class, 'recordProgress']);
 
     Route::get('notifications', [NotificationController::class, 'index']);
     Route::patch('notifications/{notification}/read', [NotificationController::class, 'markRead']);

@@ -39,6 +39,7 @@ import type {
   RecurringContract,
   SocialSyncResult,
 } from "@/lib/types";
+import type { TrainingDetail, TrainingViewer } from "@/lib/training";
 
 type List<T> = { data: T[] };
 type Item<T> = { data: T };
@@ -396,6 +397,22 @@ export const api = {
       }>;
       meta: { today_logins: number; today_failed: number; today_actions: number };
     }>(`/activity-logs${query}`),
+  trainings: (query = "") => laravelFetch<List<TrainingDetail>>(`/trainings${query}`),
+  training: (id: number | string) => laravelFetch<Item<TrainingDetail>>(`/trainings/${id}`),
+  createTraining: (body: unknown) => laravelFetch<Item<TrainingDetail>>("/trainings", { method: "POST", body: JSON.stringify(body) }),
+  updateTraining: (id: number, body: unknown) => laravelFetch<Item<TrainingDetail>>(`/trainings/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deleteTraining: (id: number) => laravelFetch<{ message: string }>(`/trainings/${id}`, { method: "DELETE" }),
+  createTrainingModule: (id: number, body: unknown) => laravelFetch<Item<TrainingDetail>>(`/trainings/${id}/modules`, { method: "POST", body: JSON.stringify(body) }),
+  deleteTrainingModule: (id: number) => laravelFetch<Item<TrainingDetail>>(`/training-modules/${id}`, { method: "DELETE" }),
+  createTrainingLesson: (moduleId: number, body: unknown) => laravelFetch<Item<TrainingDetail>>(`/training-modules/${moduleId}/lessons`, { method: "POST", body: JSON.stringify(body) }),
+  updateTrainingLesson: (id: number, body: unknown) => laravelFetch<Item<TrainingDetail>>(`/training-lessons/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deleteTrainingLesson: (id: number) => laravelFetch<Item<TrainingDetail>>(`/training-lessons/${id}`, { method: "DELETE" }),
+  saveTrainingQuestions: (id: number, body: unknown) => laravelFetch<Item<TrainingDetail>>(`/trainings/${id}/questions`, { method: "PUT", body: JSON.stringify(body) }),
+  assignTrainingCreators: (id: number, body: unknown) => laravelFetch<Item<TrainingDetail>>(`/trainings/${id}/assignments`, { method: "POST", body: JSON.stringify(body) }),
+  removeTrainingAssignment: (id: number, creatorId: number) => laravelFetch<Item<TrainingDetail>>(`/trainings/${id}/assignments/${creatorId}`, { method: "DELETE" }),
+  trainingLessonViewers: (id: number) => laravelFetch<List<TrainingViewer>>(`/training-lessons/${id}/viewers`),
+  trainingLessonProgress: (id: number, body: { percent?: number; mark_complete?: boolean }) => laravelFetch<Item<TrainingDetail>>(`/training-lessons/${id}/progress`, { method: "POST", body: JSON.stringify(body) }),
+  submitTrainingQuiz: (id: number, body: unknown) => laravelFetch<Item<TrainingDetail>>(`/trainings/${id}/quiz`, { method: "POST", body: JSON.stringify(body) }),
   uploadMedia: (file: Blob, filename = "file.bin", onProgress?: UploadProgressHandler, signal?: AbortSignal) => {
     const body = new FormData();
     body.append("file", file, filename);

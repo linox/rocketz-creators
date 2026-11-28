@@ -16,6 +16,7 @@ import {
   Film,
   Gift,
   Globe,
+  GraduationCap,
   Home,
   Landmark,
   Layers,
@@ -413,6 +414,7 @@ export function AppShell({ user, onUserChange, children }: { user: AuthUser; onU
           ]),
           sidebarSection("content", t("groupContent"), Layers, [
             { href: "/campaigns", label: t("campaigns"), icon: Megaphone, active: isActive("/campaigns"), badge: pendingCampaigns },
+            { href: "/training", label: t("training"), icon: GraduationCap, active: isActive("/training") },
             showRecurringNav ? { href: "/recurring", label: t("recurring"), icon: Repeat, active: isActive("/recurring") } : null,
             { href: "/campaign-deliveries", label: t("deliveries"), icon: Video, active: isActive("/campaign-deliveries") },
             { href: "/videos", label: t("videos"), icon: Film, active: isActive("/videos") },
@@ -448,6 +450,7 @@ export function AppShell({ user, onUserChange, children }: { user: AuthUser; onU
             ]),
             sidebarSection("content", t("groupContent"), Layers, [
               { href: "/campaigns", label: t("campaigns"), icon: Megaphone, active: isActive("/campaigns") },
+              { href: "/training", label: t("training"), icon: GraduationCap, active: isActive("/training") },
               showRecurringNav ? { href: "/recurring", label: t("recurring"), icon: Repeat, active: isActive("/recurring") } : null,
               { href: "/campaign-deliveries", label: t("deliveries"), icon: Video, active: isActive("/campaign-deliveries") },
               { href: "/videos", label: t("videos"), icon: Film, active: isActive("/videos") },
@@ -477,6 +480,7 @@ export function AppShell({ user, onUserChange, children }: { user: AuthUser; onU
         : [
             sidebarSection("content", t("groupContent"), Layers, [
               { href: "/available-campaigns", label: t("availableCampaigns"), icon: Sparkles, active: isAvailableCampaignsActive },
+              { href: "/training", label: t("training"), icon: GraduationCap, active: isActive("/training") },
               creatorProfileBase ? { href: `${creatorProfileBase}?tab=campaigns`, label: t("myCampaigns"), icon: Megaphone, active: isCreatorCampaignsActive } : null,
               showRecurringNav && creatorProfileBase
                 ? { href: `${creatorProfileBase}?tab=recurring`, label: t("recurring"), icon: Repeat, active: isCreatorRecurringActive }

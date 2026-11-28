@@ -29,6 +29,7 @@ import {
   X,
 } from "lucide-react";
 import { AuthenticatedShell } from "@/components/AuthenticatedShell";
+import { TrainingRequirementBanner } from "@/components/TrainingRequirementBanner";
 import { RegionSelect } from "@/components/GeoSelectFields";
 import { Select2Field } from "@/components/Select2Field";
 import { UserAvatar } from "@/components/UserAvatar";
@@ -402,6 +403,8 @@ function AvailableInner() {
           </div>
         </div>
       ) : null}
+
+      {isCreator ? <TrainingRequirementBanner /> : null}
 
       {!campaignsUnlocked ? (
         <div className="flex flex-col items-center gap-4 rounded-2xl border border-amber-200 bg-white px-6 py-16 text-center shadow-sm">

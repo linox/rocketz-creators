@@ -32,6 +32,7 @@ use App\Services\CreatorCouponIssuer;
 use App\Services\FinancePaymentSync;
 use App\Services\Mail\MailNotifier;
 use App\Services\NotificationService;
+use App\Services\TrainingGate;
 use App\Support\ContentReaction;
 use App\Support\CreatorPrivacy;
 use App\Support\DeliveryMovements;
@@ -57,6 +58,7 @@ class CampaignController extends Controller
         private readonly CreatorCouponIssuer $coupons,
         private readonly FinancePaymentSync $finance,
         private readonly BarterShipmentSync $barterShipments,
+        private readonly TrainingGate $trainingGate,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -384,6 +386,13 @@ class CampaignController extends Controller
             $this->landingRestrictionMessage($campaign),
         );
         $this->assertCreatorAudience($campaign, $creator);
+        $existingParticipation = CampaignCreator::query()
+            ->where('campaign_id', $campaign->id)
+            ->where('creator_id', $creator->id)
+            ->first();
+        if ($existingParticipation?->application_status !== ApplicationStatus::Approved) {
+            $this->trainingGate->assertClear((int) $campaign->company_id, (int) $creator->id);
+        }
 
         $data = $request->validate([
             'notes' => ['nullable', 'string'],
@@ -656,6 +665,9 @@ class CampaignController extends Controller
         $wasApproved = $campaignCreator->application_status === ApplicationStatus::Approved;
         $becomingApproved = $nextStatus === $approvedStatus && ! $wasApproved;
         $leavingApproved = $wasApproved && $nextStatus !== null && $nextStatus !== $approvedStatus;
+        if ($becomingApproved) {
+            $this->trainingGate->assertClear((int) $campaignCreator->campaign->company_id, (int) $campaignCreator->creator_id);
+        }
 
         DB::transaction(function () use ($campaignCreator, $data, $becomingApproved, $leavingApproved, $updatesDeliverables, $normalizedDeliverables) {
             $locked = Campaign::query()->lockForUpdate()->findOrFail($campaignCreator->campaign_id);
@@ -822,8 +834,19 @@ class CampaignController extends Controller
 
         $creator = Creator::query()->findOrFail($data['creator_id']);
         $this->assertCreatorEligibility($campaign, $creator, true);
+        $existingParticipation = CampaignCreator::query()
+            ->where('campaign_id', $campaign->id)
+            ->where('creator_id', $creator->id)
+            ->first();
+        $inviting = $request->boolean('invite');
+        $alreadyClear = $inviting
+            ? in_array($existingParticipation?->application_status, [ApplicationStatus::Invited, ApplicationStatus::Approved], true)
+            : $existingParticipation?->application_status === ApplicationStatus::Approved;
+        if (! $alreadyClear) {
+            $this->trainingGate->assertClear((int) $campaign->company_id, (int) $creator->id);
+        }
 
-        if ($request->boolean('invite')) {
+        if ($inviting) {
             return $this->inviteCreator($campaign, $creator, $data);
         }
 
@@ -924,6 +947,7 @@ class CampaignController extends Controller
             ]);
         }
 
+        $this->trainingGate->assertClear((int) $campaign->company_id, (int) $creator->id);
         $this->assertCreatorEligibility($campaign, $creator);
         $campaign->loadMissing('company');
         abort_unless(
@@ -940,7 +964,7 @@ class CampaignController extends Controller
             );
         }
 
-        $row = DB::transaction(function () use ($campaign, $row, $acceptedCustom) {
+        $row = DB::transaction(function () use ($campaign, $row) {
             $locked = Campaign::query()->lockForUpdate()->findOrFail($campaign->id);
             $current = CampaignCreator::query()->whereKey($row->id)->lockForUpdate()->firstOrFail();
             abort_unless($current->application_status === ApplicationStatus::Invited, 403, __('auth.campaign_invite_missing'));

@@ -143,6 +143,11 @@ class Company extends Model
         return $this->hasMany(Campaign::class);
     }
 
+    public function trainings(): HasMany
+    {
+        return $this->hasMany(Training::class);
+    }
+
     public function recurringContracts(): HasMany
     {
         return $this->hasMany(RecurringContract::class);

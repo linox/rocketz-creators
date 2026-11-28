@@ -17,20 +17,23 @@ import commonEn from "@/i18n/locales/en/common.json";
 import landingEn from "@/i18n/locales/en/landing.json";
 import navEn from "@/i18n/locales/en/nav.json";
 import profileEn from "@/i18n/locales/en/profile.json";
+import trainingEn from "@/i18n/locales/en/training.json";
 import appEs from "@/i18n/locales/es/app.json";
 import authEs from "@/i18n/locales/es/auth.json";
 import commonEs from "@/i18n/locales/es/common.json";
 import landingEs from "@/i18n/locales/es/landing.json";
 import navEs from "@/i18n/locales/es/nav.json";
 import profileEs from "@/i18n/locales/es/profile.json";
+import trainingEs from "@/i18n/locales/es/training.json";
 import appPt from "@/i18n/locales/pt-BR/app.json";
 import authPt from "@/i18n/locales/pt-BR/auth.json";
 import commonPt from "@/i18n/locales/pt-BR/common.json";
 import landingPt from "@/i18n/locales/pt-BR/landing.json";
 import navPt from "@/i18n/locales/pt-BR/nav.json";
 import profilePt from "@/i18n/locales/pt-BR/profile.json";
+import trainingPt from "@/i18n/locales/pt-BR/training.json";
 
-const NAMESPACES = ["common", "auth", "landing", "nav", "profile", "app"] as const;
+const NAMESPACES = ["common", "auth", "landing", "nav", "profile", "app", "training"] as const;
 
 const RESOURCES = {
   "pt-BR": {
@@ -40,6 +43,7 @@ const RESOURCES = {
     nav: navPt,
     profile: profilePt,
     app: appPt,
+    training: trainingPt,
   },
   en: {
     common: commonEn,
@@ -48,6 +52,7 @@ const RESOURCES = {
     nav: navEn,
     profile: profileEn,
     app: appEn,
+    training: trainingEn,
   },
   es: {
     common: commonEs,
@@ -56,6 +61,7 @@ const RESOURCES = {
     nav: navEs,
     profile: profileEs,
     app: appEs,
+    training: trainingEs,
   },
 } as const;
 
