@@ -249,6 +249,9 @@ jobs:
             put -O public rocktz-api/public/DEPLOY_VERSION.txt;
             put -O bootstrap/cache rocktz-api/bootstrap/cache/packages.php;
             put -O bootstrap/cache rocktz-api/bootstrap/cache/services.php;
+            mkdir database;
+            mkdir database/migrations;
+            mirror -R rocktz-api/database/migrations database/migrations;
             put scripts/cpanel-opcache-reset.php -o public/${reset_name};
             put scripts/cpanel-migrate.php -o public/${migrate_name};
             rm -f bootstrap/cache/config.php;
@@ -299,12 +302,20 @@ jobs:
             chmod 755 bin/ffmpeg;
             chmod 755 bin/ffprobe;
           " || true
-          migrate_json="$(curl -fsS -H 'Cache-Control: no-cache' "https://api.creatorz.digital/${migrate_name}")"
-          echo "$migrate_json"
-          echo "$migrate_json" | grep -q '"ok":true' || {
+          migrate_ok=0
+          for i in 1 2 3; do
+            migrate_json="$(curl -sS -H 'Cache-Control: no-cache' "https://api.creatorz.digital/${migrate_name}" || true)"
+            echo "migrate attempt ${i}: ${migrate_json}"
+            if echo "$migrate_json" | grep -q '"ok":true'; then
+              migrate_ok=1
+              break
+            fi
+            sleep 5
+          done
+          if [ "$migrate_ok" != 1 ]; then
             echo "php artisan migrate --force falhou no servidor." >&2
             exit 1
-          }
+          fi
           reset_json="$(curl -fsS -H 'Cache-Control: no-cache' "https://api.creatorz.digital/${reset_name}")"
           echo "$reset_json"
           echo "$reset_json" | grep -q '"vendor_autoload":true' || {
