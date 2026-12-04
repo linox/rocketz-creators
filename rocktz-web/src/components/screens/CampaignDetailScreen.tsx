@@ -13,7 +13,6 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowUpRight,
-  Banknote,
   BarChart3,
   Calendar,
   CalendarCheck,
@@ -998,25 +997,6 @@ function DetailInner() {
     if (status === "paid") return { className: "border-emerald-200 bg-emerald-50 text-emerald-700", label: t("campaignDetail.paid") };
     if (status === "scheduled") return { className: "border-indigo-200 bg-indigo-50 text-indigo-700", label: t("campaignDetail.scheduled") };
     return { className: "border-rose-200 bg-rose-50 text-rose-700", label: t("campaignDetail.pending") };
-  }
-
-  async function payAllReady() {
-    if (!campaign || financeSummary.readyRows.length === 0) return;
-    const ok = await alertConfirm(
-      t("campaignDetail.payAllTitle"),
-      t("campaignDetail.payAllText", {
-        count: financeSummary.readyRows.length,
-        amount: creatorPay(financeSummary.ready),
-      }),
-      t("campaignDetail.payNow"),
-    );
-    if (!ok) return;
-    const today = new Date().toISOString().slice(0, 10);
-    for (const row of financeSummary.readyRows) {
-      const done = await patch(row, { payment_status: "paid", payment_date: today });
-      if (!done) return;
-    }
-    await alertSuccess(t("campaignDetail.paymentMarked"));
   }
 
   async function removeCampaign() {
@@ -3161,15 +3141,7 @@ function DetailInner() {
               </div>
             </div>
           ) : null}
-          {canManage && financeSummary.readyRows.length > 0 && cashPayout && campaign.is_direct_contract ? (
-            <div className="flex flex-col gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-xs font-semibold text-emerald-800">{t("campaignDetail.payReadyHint", { count: financeSummary.readyRows.length, amount: creatorPay(financeSummary.ready) })}</p>
-              <button type="button" onClick={() => void payAllReady()} className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-extrabold text-white hover:bg-emerald-700">
-                <Banknote size={14} /> {t("campaignDetail.payAllReady")}
-              </button>
-            </div>
-          ) : null}
-          {canManage && cashPayout && !campaign.is_direct_contract ? (
+          {canManage && cashPayout ? (
             <div className="flex flex-col gap-2 rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-xs font-semibold text-violet-900">{t("campaignDetail.financeInvoiceHint")}</p>
               <Link href="/finance" className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-violet-700 px-4 text-xs font-extrabold text-white hover:bg-violet-800">
@@ -3197,7 +3169,7 @@ function DetailInner() {
                   const amount = effectiveCreatorFee(row, campaign);
                   const pay = paymentBadge(row.payment_status);
                   const unpaid = row.payment_status !== "paid";
-                  const showFinanceLink = canManage && unpaid && cashPayout && !campaign.is_direct_contract;
+                  const showFinanceLink = canManage && unpaid && cashPayout;
                   return (
                     <tr key={row.id} className="hover:bg-slate-50/70">
                       <td className="px-4 py-3.5 font-bold text-slate-900">

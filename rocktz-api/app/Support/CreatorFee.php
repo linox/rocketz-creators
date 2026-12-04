@@ -8,12 +8,14 @@ use App\Models\Creator;
 class CreatorFee
 {
     /**
-     * Fee charged for one creator on a cash campaign.
+     * Fee charged for one creator on a cash campaign, including contrato direto.
      * The campaign cache wins. When it was never informed, the creator rate card is used.
+     *
+     * @param  array<string, mixed>|null  $quota
      */
-    public static function quoted(Campaign $campaign, ?Creator $creator): float
+    public static function quoted(Campaign $campaign, ?Creator $creator, ?array $quota = null): float
     {
-        if ($campaign->is_barter || $campaign->is_benefit_coupon || $campaign->is_direct_contract) {
+        if ($campaign->is_barter || $campaign->is_benefit_coupon) {
             return 0.0;
         }
 
@@ -26,10 +28,13 @@ class CreatorFee
             return 0.0;
         }
 
-        return self::fromRateCard($campaign, $creator);
+        return self::fromRateCard($campaign, $creator, $quota);
     }
 
-    private static function fromRateCard(Campaign $campaign, Creator $creator): float
+    /**
+     * @param  array<string, mixed>|null  $quota
+     */
+    private static function fromRateCard(Campaign $campaign, Creator $creator, ?array $quota): float
     {
         $pricing = is_array($creator->pricing) ? $creator->pricing : [];
         $campaign->loadMissing('deliverable');
@@ -54,11 +59,15 @@ class CreatorFee
         ];
 
         $total = 0.0;
+        $pieces = 0;
         foreach ($lines as $field => $key) {
-            $count = (int) ($deliverable?->{$field} ?? 0);
+            $count = is_array($quota)
+                ? max(0, (int) ($quota[$field] ?? 0))
+                : (int) ($deliverable?->{$field} ?? 0);
             if ($count < 1) {
                 continue;
             }
+            $pieces += $count;
             $total += $count * $unit($key);
         }
 
@@ -66,15 +75,28 @@ class CreatorFee
             return round($total, 2);
         }
 
-        if ($deliverable !== null) {
+        $combo = $unit('combo');
+        if ($combo > 0) {
+            return round($combo, 2);
+        }
+
+        $positives = [];
+        foreach (['reel', 'story', 'post', 'tiktok', 'youtube', 'kwai'] as $key) {
+            $value = $unit($key);
+            if ($value > 0) {
+                $positives[$key] = $value;
+            }
+        }
+        if ($positives === []) {
             return 0.0;
         }
 
-        foreach (['combo', 'reel', 'story', 'post', 'tiktok', 'youtube'] as $key) {
-            $value = $unit($key);
-            if ($value > 0) {
-                return round($value, 2);
-            }
+        if ($pieces < 1) {
+            return round($positives['reel'] ?? reset($positives), 2);
+        }
+
+        if (count($positives) === 1) {
+            return round($pieces * reset($positives), 2);
         }
 
         return 0.0;

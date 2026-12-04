@@ -194,6 +194,54 @@ class HideCreatorValuesPermissionTest extends TestCase
         $this->assertEquals(3000, (float) FinancePayment::query()->where('campaign_creator_id', $participation->id)->value('amount'));
     }
 
+    public function test_finance_uses_the_rate_card_when_the_deliverable_row_has_no_priced_formats(): void
+    {
+        $campaign = Campaign::factory()->create([
+            'creator_cache' => 0,
+            'creators_budget' => 0,
+            'is_barter' => false,
+            'is_benefit_coupon' => false,
+            'is_direct_contract' => false,
+            'currency' => 'BRL',
+        ]);
+        CampaignDeliverable::factory()->create([
+            'campaign_id' => $campaign->id,
+            'reels' => 0,
+            'stories' => 0,
+            'tiktok' => 0,
+            'ugc' => 0,
+            'posts' => 0,
+            'youtube' => 0,
+            'live_instagram' => 0,
+            'live_tiktok' => 0,
+            'live_youtube' => 0,
+        ]);
+        $creator = Creator::factory()->active()->create([
+            'pricing' => ['reel' => 0, 'story' => 0, 'combo' => 2400],
+            'currency' => 'BRL',
+        ]);
+        $participation = CampaignCreator::factory()->approved()->create([
+            'campaign_id' => $campaign->id,
+            'creator_id' => $creator->id,
+            'amount' => 0,
+        ]);
+        $admin = User::factory()->admin()->create();
+        app(PermissionService::class)->sync($admin, [
+            ...Permission::defaultSlugsForRole($admin->role),
+            Permission::FinanceAccess->value,
+        ]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/finance-payments')
+            ->assertOk()
+            ->assertJsonFragment([
+                'campaign_creator_id' => $participation->id,
+                'status' => 'awaiting_invoice',
+            ]);
+
+        $this->assertEquals(2400, (float) FinancePayment::query()->where('campaign_creator_id', $participation->id)->value('amount'));
+    }
+
     /**
      * @return array{0: Campaign, 1: Creator}
      */

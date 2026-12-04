@@ -67,6 +67,29 @@ class FinancePaymentTest extends TestCase
             ->assertOk();
     }
 
+    public function test_direct_contract_with_creator_fees_opens_december_invoices(): void
+    {
+        $this->travelTo('2026-12-04');
+        [$company, $manager, $creator, $campaign, $participation] = $this->scene('2026-12-17');
+        $campaign->update([
+            'name' => 'Extras de Dezembro',
+            'is_direct_contract' => true,
+            'creator_cache' => 0,
+        ]);
+        $participation->update(['amount' => 1800]);
+
+        $this->asUser($manager)
+            ->getJson('/api/finance-payments?source=campaign&month=2026-12&company_id='.$company->id)
+            ->assertOk()
+            ->assertJsonFragment([
+                'campaign_creator_id' => $participation->id,
+                'status' => 'awaiting_invoice',
+                'amount' => 1800,
+            ]);
+
+        $this->assertEquals(1800, (float) FinancePayment::query()->where('campaign_creator_id', $participation->id)->value('amount'));
+    }
+
     public function test_finance_area_lists_payable_campaigns_and_recurring_months_by_company(): void
     {
         $this->travelTo('2026-10-28');

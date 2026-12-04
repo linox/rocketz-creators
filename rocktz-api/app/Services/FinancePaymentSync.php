@@ -168,8 +168,7 @@ class FinancePaymentSync
             ->where('application_status', ApplicationStatus::Approved)
             ->whereHas('campaign', function ($campaign) use ($companyId) {
                 $campaign->where('is_barter', false)
-                    ->where('is_benefit_coupon', false)
-                    ->where('is_direct_contract', false);
+                    ->where('is_benefit_coupon', false);
                 if ($companyId) {
                     $campaign->where('company_id', $companyId);
                 }
@@ -278,7 +277,7 @@ class FinancePaymentSync
             return false;
         }
 
-        return ! $campaign->is_barter && ! $campaign->is_benefit_coupon && ! $campaign->is_direct_contract;
+        return ! $campaign->is_barter && ! $campaign->is_benefit_coupon;
     }
 
     private function campaignAmount(CampaignCreator $participation): float
@@ -289,9 +288,10 @@ class FinancePaymentSync
         }
 
         $participation->loadMissing(['campaign.deliverable', 'creator']);
+        $quota = is_array($participation->deliverables) ? $participation->deliverables : null;
 
         return $participation->campaign
-            ? CreatorFee::quoted($participation->campaign, $participation->creator)
+            ? CreatorFee::quoted($participation->campaign, $participation->creator, $quota)
             : 0.0;
     }
 
