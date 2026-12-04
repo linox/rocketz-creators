@@ -34,6 +34,7 @@ use App\Services\Mail\MailNotifier;
 use App\Services\NotificationService;
 use App\Services\TrainingGate;
 use App\Support\ContentReaction;
+use App\Support\CreatorFee;
 use App\Support\CreatorPrivacy;
 use App\Support\DeliveryMovements;
 use App\Support\Geo;
@@ -341,6 +342,12 @@ class CampaignController extends Controller
         ]);
         $campaign->load(['company', 'briefing', 'deliverable', 'creatorGroups', 'campaignCreators.creator', 'campaignCreators.barterShipment']);
         $this->notifyReleasedIfNeeded($campaign, $previousStatus);
+        foreach ($campaign->campaignCreators as $row) {
+            if ($row->application_status === ApplicationStatus::Approved) {
+                $row->setRelation('campaign', $campaign);
+                $this->finance->ensureCampaignPayment($row);
+            }
+        }
         $this->syncCampaignApprovedLimit($campaign, false);
 
         return response()->json(['data' => new CampaignResource($campaign)]);
@@ -420,7 +427,9 @@ class CampaignController extends Controller
 
             $payload = [
                 'notes' => $data['notes'] ?? null,
-                'amount' => $this->defaultCreatorAmount($locked),
+                'amount' => (float) ($existing?->amount ?? 0) > 0
+                    ? $existing->amount
+                    : $this->defaultCreatorAmount($locked, $creator),
                 'delivery_type' => $data['delivery_type'] ?? 'ugc',
                 'application_status' => ApplicationStatus::Pending,
                 'delivery_status' => DeliveryStatus::Pending,
@@ -607,8 +616,9 @@ class CampaignController extends Controller
         $nextStatus = isset($data['application_status'])
             ? ($data['application_status'] instanceof ApplicationStatus ? $data['application_status']->value : $data['application_status'])
             : null;
-        if ($nextStatus === $approvedStatus && (! array_key_exists('amount', $data) || $data['amount'] === null)) {
-            $data['amount'] = $this->defaultCreatorAmount($campaignCreator->campaign);
+        if ($nextStatus === $approvedStatus && (! array_key_exists('amount', $data) || $data['amount'] === null) && (float) ($campaignCreator->amount ?? 0) <= 0) {
+            $campaignCreator->loadMissing('creator');
+            $data['amount'] = $this->defaultCreatorAmount($campaignCreator->campaign, $campaignCreator->creator);
         }
 
         if (NotificationService::is($data['script_status'] ?? null, StageApprovalStatus::Submitted)) {
@@ -701,6 +711,9 @@ class CampaignController extends Controller
             }
             if ($freshParticipation?->creator && $freshParticipation->campaign) {
                 $this->coupons->issue($freshParticipation->campaign, $freshParticipation->creator);
+            }
+            if ($freshParticipation) {
+                $this->finance->ensureCampaignPayment($freshParticipation);
             }
         } elseif ($leavingApproved) {
             $this->barterShipments->syncParticipation($campaignCreator->fresh() ?? $campaignCreator);
@@ -851,7 +864,7 @@ class CampaignController extends Controller
         }
 
         $shouldNotify = false;
-        $row = DB::transaction(function () use ($campaign, $data, &$shouldNotify) {
+        $row = DB::transaction(function () use ($campaign, $creator, $data, &$shouldNotify) {
             $locked = Campaign::query()->lockForUpdate()->findOrFail($campaign->id);
             $existing = CampaignCreator::query()
                 ->where('campaign_id', $locked->id)
@@ -868,7 +881,9 @@ class CampaignController extends Controller
                 [
                     'amount' => array_key_exists('amount', $data) && $data['amount'] !== null
                         ? $data['amount']
-                        : $this->defaultCreatorAmount($locked),
+                        : ((float) ($existing?->amount ?? 0) > 0
+                            ? $existing->amount
+                            : $this->defaultCreatorAmount($locked, $creator)),
                     'delivery_type' => $data['delivery_type'] ?? 'ugc',
                     'application_status' => ApplicationStatus::Approved,
                     'delivery_status' => DeliveryStatus::Pending,
@@ -887,6 +902,7 @@ class CampaignController extends Controller
         $row->loadMissing('creator');
         if ($row->application_status === ApplicationStatus::Approved) {
             $this->barterShipments->syncParticipation($row);
+            $this->finance->ensureCampaignPayment($row);
         }
         if ($row->creator && $row->application_status === ApplicationStatus::Approved) {
             $this->coupons->issue($campaign->fresh(), $row->creator, $shouldNotify);
@@ -964,7 +980,7 @@ class CampaignController extends Controller
             );
         }
 
-        $row = DB::transaction(function () use ($campaign, $row) {
+        $row = DB::transaction(function () use ($campaign, $creator, $row) {
             $locked = Campaign::query()->lockForUpdate()->findOrFail($campaign->id);
             $current = CampaignCreator::query()->whereKey($row->id)->lockForUpdate()->firstOrFail();
             abort_unless($current->application_status === ApplicationStatus::Invited, 403, __('auth.campaign_invite_missing'));
@@ -974,7 +990,9 @@ class CampaignController extends Controller
 
             $payload = [
                 'application_status' => ApplicationStatus::Approved,
-                'amount' => $current->amount ?? $this->defaultCreatorAmount($locked),
+                'amount' => (float) ($current->amount ?? 0) > 0
+                    ? $current->amount
+                    : $this->defaultCreatorAmount($locked, $creator),
                 'delivery_status' => $current->delivery_status ?? DeliveryStatus::Pending,
             ];
             if ($locked->requiresCustomContract() && ! $current->custom_contract_accepted_at) {
@@ -990,6 +1008,7 @@ class CampaignController extends Controller
 
         if ($row->application_status === ApplicationStatus::Approved) {
             $this->barterShipments->syncParticipation($row);
+            $this->finance->ensureCampaignPayment($row);
             $row->loadMissing('creator');
             if ($row->creator) {
                 $this->coupons->issue($campaign->fresh(), $row->creator, true);
@@ -1026,7 +1045,9 @@ class CampaignController extends Controller
                 [
                     'amount' => array_key_exists('amount', $data) && $data['amount'] !== null
                         ? $data['amount']
-                        : ($existing?->amount ?? $this->defaultCreatorAmount($locked)),
+                        : ((float) ($existing?->amount ?? 0) > 0
+                            ? $existing->amount
+                            : $this->defaultCreatorAmount($locked, $creator)),
                     'delivery_type' => $data['delivery_type'] ?? $existing?->delivery_type ?? 'ugc',
                     'application_status' => ApplicationStatus::Invited,
                     'delivery_status' => DeliveryStatus::Pending,
@@ -1813,13 +1834,9 @@ class CampaignController extends Controller
         }
     }
 
-    private function defaultCreatorAmount(Campaign $campaign): float
+    private function defaultCreatorAmount(Campaign $campaign, ?Creator $creator = null): float
     {
-        if ($campaign->is_barter) {
-            return 0.0;
-        }
-
-        return (float) ($campaign->creator_cache ?? 0);
+        return CreatorFee::quoted($campaign, $creator);
     }
 
     /**

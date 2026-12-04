@@ -27,6 +27,46 @@ class FinancePaymentTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_approving_a_creator_opens_the_invoice_slot_before_finance_is_opened(): void
+    {
+        $this->travelTo('2026-10-28');
+        [$company, $manager, $creator, $campaign] = $this->scene();
+        $campaign->update(['status' => 'pending_agency']);
+        $participation = CampaignCreator::factory()->create([
+            'campaign_id' => $campaign->id,
+            'creator_id' => Creator::factory()->active()->create()->id,
+            'application_status' => ApplicationStatus::Pending,
+            'amount' => 900,
+        ]);
+
+        $this->asUser($manager)
+            ->patchJson('/api/campaign-creators/'.$participation->id, [
+                'application_status' => ApplicationStatus::Approved->value,
+                'amount' => 900,
+            ])
+            ->assertOk();
+
+        $payment = FinancePayment::query()->where('campaign_creator_id', $participation->id)->first();
+        $this->assertNotNull($payment);
+        $this->assertSame('awaiting_invoice', $payment->status->value);
+        $this->assertEquals(900, (float) $payment->amount);
+
+        $admin = User::factory()->admin()->create();
+        app(PermissionService::class)->sync($admin, [
+            ...Permission::defaultSlugsForRole($admin->role),
+            Permission::FinanceAccess->value,
+        ]);
+
+        $this->asUser($admin)
+            ->getJson('/api/finance-payments')
+            ->assertOk()
+            ->assertJsonFragment(['campaign_creator_id' => $participation->id, 'status' => 'awaiting_invoice']);
+
+        $this->asUser($creator->user)
+            ->getJson('/api/finance-payments')
+            ->assertOk();
+    }
+
     public function test_finance_area_lists_payable_campaigns_and_recurring_months_by_company(): void
     {
         $this->travelTo('2026-10-28');

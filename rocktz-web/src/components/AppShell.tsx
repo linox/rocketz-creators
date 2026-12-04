@@ -262,10 +262,10 @@ export function AppShell({ user, onUserChange, children }: { user: AuthUser; onU
   useEffect(() => {
     let cancelled = false;
 
-    function apply(badges: { unread: number; pending_applications: number; has_recurring?: boolean; message_unread?: number }) {
+    function apply(badges: { unread: number; pending_applications: number; pending_agency?: number; has_recurring?: boolean; message_unread?: number }) {
       setUnread(badges.unread);
       setMessageUnread(badges.message_unread ?? 0);
-      setPendingCampaigns(user.role === "admin" ? badges.pending_applications : 0);
+      setPendingCampaigns(user.role === "admin" ? badges.pending_applications + (badges.pending_agency ?? 0) : 0);
       if (typeof badges.has_recurring === "boolean") setHasRecurring(badges.has_recurring);
     }
 

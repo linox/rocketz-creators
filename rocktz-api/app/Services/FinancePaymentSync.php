@@ -14,6 +14,7 @@ use App\Models\Company;
 use App\Models\FinancePayment;
 use App\Models\RecurringContract;
 use App\Models\RecurringContractCreator;
+use App\Support\CreatorFee;
 use Illuminate\Support\Carbon;
 
 class FinancePaymentSync
@@ -36,6 +37,10 @@ class FinancePaymentSync
         $amount = $this->campaignAmount($participation);
         if ($amount <= 0) {
             return null;
+        }
+
+        if ((float) ($participation->amount ?? 0) <= 0) {
+            $participation->forceFill(['amount' => $amount])->save();
         }
 
         $month = $this->campaignMonth($participation);
@@ -169,7 +174,7 @@ class FinancePaymentSync
                     $campaign->where('company_id', $companyId);
                 }
             })
-            ->with('campaign.company');
+            ->with(['campaign.company', 'campaign.deliverable', 'creator']);
 
         if ($creatorId) {
             $query->where('creator_id', $creatorId);
@@ -283,7 +288,11 @@ class FinancePaymentSync
             return $amount;
         }
 
-        return (float) ($participation->campaign?->creator_cache ?? 0);
+        $participation->loadMissing(['campaign.deliverable', 'creator']);
+
+        return $participation->campaign
+            ? CreatorFee::quoted($participation->campaign, $participation->creator)
+            : 0.0;
     }
 
     private function campaignMonth(CampaignCreator $participation): Carbon

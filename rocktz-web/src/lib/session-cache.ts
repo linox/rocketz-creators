@@ -7,6 +7,7 @@ const NAV_TTL_MS = 30_000;
 export type NavBadges = {
   unread: number;
   pending_applications: number;
+  pending_agency?: number;
   has_recurring?: boolean;
   message_unread?: number;
 };

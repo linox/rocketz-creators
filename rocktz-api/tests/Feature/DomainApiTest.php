@@ -551,11 +551,23 @@ class DomainApiTest extends TestCase
         $company = User::query()->where('email', 'empresa@rocketz.test')->first();
         $token = $company->createToken('auth')->plainTextToken;
 
+        $admin = User::query()->where('email', 'admin@rocketz.test')->firstOrFail();
+        $adminToken = $admin->createToken('auth')->plainTextToken;
+        $this->app['auth']->forgetGuards();
+        $before = $this->withToken($adminToken)->getJson('/api/nav')->json('pending_agency');
+
+        $this->app['auth']->forgetGuards();
         $this->withToken($token)
             ->postJson('/api/campaigns', ['name' => 'Campanha Aurora', 'is_barter' => true])
             ->assertCreated()
             ->assertJsonPath('data.name', 'Campanha Aurora')
             ->assertJsonPath('data.status', 'pending_agency');
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($adminToken)
+            ->getJson('/api/nav')
+            ->assertOk()
+            ->assertJsonPath('pending_agency', $before + 1);
     }
 
     public function test_privileged_company_user_creates_campaign_without_agency_approval(): void

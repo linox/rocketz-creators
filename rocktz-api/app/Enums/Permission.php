@@ -50,7 +50,7 @@ enum Permission: string
 
     /**
      * Permissões ligadas ao criar um usuário.
-     * Ocultar valores e o financeiro são opt-in.
+     * Ocultar valores, o financeiro e publicar sem aprovação são opt-in.
      *
      * @return list<string>
      */
@@ -61,6 +61,7 @@ enum Permission: string
             fn (string $slug) => ! in_array($slug, [
                 self::CreatorsHideValues->value,
                 self::FinanceAccess->value,
+                self::CampaignsPublishWithoutApproval->value,
             ], true),
         ));
     }

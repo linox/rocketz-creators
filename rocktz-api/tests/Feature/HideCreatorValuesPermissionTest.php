@@ -5,9 +5,11 @@ namespace Tests\Feature;
 use App\Enums\Permission;
 use App\Models\Campaign;
 use App\Models\CampaignCreator;
+use App\Models\CampaignDeliverable;
 use App\Models\Company;
 use App\Models\CompanyUser;
 use App\Models\Creator;
+use App\Models\FinancePayment;
 use App\Models\User;
 use App\Services\PermissionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -137,5 +139,91 @@ class HideCreatorValuesPermissionTest extends TestCase
             ->assertJsonPath('data.creator_cache', null)
             ->assertJsonPath('data.applications.0.amount', null)
             ->assertJsonPath('data.applications.0.creator.pricing', []);
+    }
+
+    public function test_hidden_values_still_open_an_invoice_from_the_creator_rate_card(): void
+    {
+        [$campaign, $creator] = $this->cashCampaignWithoutCache();
+        $admin = User::factory()->admin()->create();
+        app(PermissionService::class)->sync($admin, [
+            ...Permission::defaultSlugsForRole($admin->role),
+            Permission::CreatorsHideValues->value,
+        ]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->postJson("/api/campaigns/{$campaign->id}/assign", [
+                'creator_id' => $creator->id,
+                'amount' => 10,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.amount', null);
+
+        $participation = CampaignCreator::query()->where('campaign_id', $campaign->id)->first();
+        $this->assertNotNull($participation);
+        $this->assertEquals(3000, (float) $participation->amount);
+
+        $payment = FinancePayment::query()->where('campaign_creator_id', $participation->id)->first();
+        $this->assertNotNull($payment);
+        $this->assertSame('awaiting_invoice', $payment->status->value);
+        $this->assertEquals(3000, (float) $payment->amount);
+    }
+
+    public function test_finance_backfills_open_invoices_when_the_campaign_cache_was_never_set(): void
+    {
+        [$campaign, $creator] = $this->cashCampaignWithoutCache();
+        $participation = CampaignCreator::factory()->approved()->create([
+            'campaign_id' => $campaign->id,
+            'creator_id' => $creator->id,
+            'amount' => 0,
+        ]);
+        $admin = User::factory()->admin()->create();
+        app(PermissionService::class)->sync($admin, [
+            ...Permission::defaultSlugsForRole($admin->role),
+            Permission::FinanceAccess->value,
+        ]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/finance-payments')
+            ->assertOk()
+            ->assertJsonFragment([
+                'campaign_creator_id' => $participation->id,
+                'status' => 'awaiting_invoice',
+            ]);
+
+        $this->assertEquals(3000, (float) $participation->fresh()->amount);
+        $this->assertEquals(3000, (float) FinancePayment::query()->where('campaign_creator_id', $participation->id)->value('amount'));
+    }
+
+    /**
+     * @return array{0: Campaign, 1: Creator}
+     */
+    private function cashCampaignWithoutCache(): array
+    {
+        $campaign = Campaign::factory()->create([
+            'creator_cache' => 0,
+            'creators_budget' => 0,
+            'is_barter' => false,
+            'is_benefit_coupon' => false,
+            'is_direct_contract' => false,
+            'currency' => 'BRL',
+        ]);
+        CampaignDeliverable::factory()->create([
+            'campaign_id' => $campaign->id,
+            'reels' => 2,
+            'stories' => 0,
+            'tiktok' => 0,
+            'ugc' => 0,
+            'posts' => 0,
+            'youtube' => 0,
+            'live_instagram' => 0,
+            'live_tiktok' => 0,
+            'live_youtube' => 0,
+        ]);
+        $creator = Creator::factory()->active()->create([
+            'pricing' => ['reel' => 1500, 'story' => 400],
+            'currency' => 'BRL',
+        ]);
+
+        return [$campaign, $creator];
     }
 }

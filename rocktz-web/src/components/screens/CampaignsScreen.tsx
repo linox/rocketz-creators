@@ -412,9 +412,14 @@ function CampaignsInner() {
     if (params.get("new") === "true") setOpen(true);
     if (params.get("tab") === "materials") setActiveView("materials");
     if (params.get("tab") === "finished") setActiveView("finished");
+    if (params.get("status") === "pending_agency") {
+      setActiveView("active");
+      setStatusFilter("pending_agency");
+    }
   }, []);
 
   const activeCampaigns = useMemo(() => items.filter((campaign) => campaign.status !== "finished"), [items]);
+  const pendingAgencyCampaigns = useMemo(() => items.filter((campaign) => isPendingAgency(campaign.status)), [items]);
   const finishedCampaigns = useMemo(() => items.filter((campaign) => campaign.status === "finished"), [items]);
   const filteredActive = useMemo(
     () => activeCampaigns.filter((campaign) => statusFilter === "all" || campaign.status === statusFilter),
@@ -555,6 +560,16 @@ function CampaignsInner() {
 
       {activeView === "active" ? (
         <div className="space-y-6">
+          {isAdmin && pendingAgencyCampaigns.length > 0 && statusFilter !== "pending_agency" ? (
+            <button
+              type="button"
+              onClick={() => setStatusFilter("pending_agency")}
+              className="flex w-full items-center justify-between gap-3 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-left"
+            >
+              <span className="text-sm font-bold text-violet-950">{t("campaigns.pendingAgencyBanner", { count: pendingAgencyCampaigns.length })}</span>
+              <span className="shrink-0 text-xs font-black text-violet-700">{t("campaigns.pendingAgencyAction")}</span>
+            </button>
+          ) : null}
           <div className="flex items-center overflow-x-auto rounded-xl border border-[#E2E8F0] bg-white px-2 py-2 shadow-sm">
             <div className="flex items-center gap-1">
               <button

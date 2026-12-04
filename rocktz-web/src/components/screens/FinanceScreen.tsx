@@ -307,7 +307,7 @@ function FinanceInner() {
       setLoading(false);
       return;
     }
-    if (isManager && !companyId) {
+    if (isManager && !isAdmin && !companyId) {
       setPayments([]);
       setMeta(null);
       setLoading(false);
@@ -348,7 +348,7 @@ function FinanceInner() {
     return () => {
       cancelled = true;
     };
-  }, [canAccessFinance, companyId, isManager, month, source, status]);
+  }, [canAccessFinance, companyId, isAdmin, isManager, month, source, status]);
 
   const visible = payments.filter((row) => {
     const query = search.trim().toLowerCase();
@@ -531,17 +531,20 @@ function FinanceInner() {
       {isAdmin ? (
         <Select2Field
           theme="light"
-          placeholder={t("finance.companyPh")}
-          value={companyId}
-          options={companies.map((company) => ({ value: String(company.id), label: company.name }))}
+          placeholder={t("finance.allCompanies")}
+          value={companyId || "all"}
+          options={[
+            { value: "all", label: t("finance.allCompanies") },
+            ...companies.map((company) => ({ value: String(company.id), label: company.name })),
+          ]}
           onChange={(value) => {
-            setCompanyId(value);
+            setCompanyId(value === "all" ? "" : value);
             setMonth("");
           }}
         />
       ) : null}
 
-      {isManager && !companyId ? (
+      {isManager && !isAdmin && !companyId ? (
         <p className="rounded-2xl border border-slate-200 bg-white px-4 py-6 text-sm text-slate-500">{t("finance.pickCompany")}</p>
       ) : (
         <>
