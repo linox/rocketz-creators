@@ -96,7 +96,7 @@ type CreatorLayout = "split" | "grid";
 type PautaViewSection = "briefing" | "script" | "references" | "video";
 const LAYOUT_STORAGE_KEY = "rocktz.creatorLayout";
 
-const CONTENT_TYPES = ["reel", "story", "post", "tiktok", "youtube", "live_instagram", "live_tiktok", "live_youtube", "live", "pinterest", "blog", "podcast", "unboxing", "ugc", "event", "other"] as const;
+const CONTENT_TYPES = ["reel", "story", "post", "tiktok", "youtube", "live_instagram", "live_tiktok", "live_youtube", "live_meli", "live", "pinterest", "blog", "podcast", "unboxing", "ugc", "event", "other"] as const;
 const PAUTA_STATUSES = ["planned", "in_production", "review", "approved", "published"] as const;
 const FIELD_INPUT = "w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-xs font-bold text-slate-800 outline-none focus:border-brand-primary";
 const FIELD_SELECT = "h-auto min-h-[44px] rounded-xl border-slate-200 bg-slate-50 px-3 py-3 text-xs font-bold text-slate-800";
@@ -110,6 +110,7 @@ const QUOTA_FIELDS = [
   ["live_instagram", "quotaLiveInstagram"],
   ["live_tiktok", "quotaLiveTiktok"],
   ["live_youtube", "quotaLiveYoutube"],
+  ["live_meli", "quotaLiveMeli"],
 ] as const;
 
 const QUOTA_PILLS: { keys: string[]; type: string; labelKey: string }[] = [
@@ -122,6 +123,7 @@ const QUOTA_PILLS: { keys: string[]; type: string; labelKey: string }[] = [
   { keys: ["live_instagram"], type: "live_instagram", labelKey: "quotaLiveInstagram" },
   { keys: ["live_tiktok"], type: "live_tiktok", labelKey: "quotaLiveTiktok" },
   { keys: ["live_youtube"], type: "live_youtube", labelKey: "quotaLiveYoutube" },
+  { keys: ["live_meli"], type: "live_meli", labelKey: "quotaLiveMeli" },
   { keys: ["pinterest", "pins"], type: "pinterest", labelKey: "quotaPinterest" },
   { keys: ["blog", "artigos", "articles"], type: "blog", labelKey: "quotaBlog" },
   { keys: ["podcast", "podcasts"], type: "podcast", labelKey: "quotaPodcast" },
@@ -141,6 +143,7 @@ const TYPE_STYLE: Record<string, { bg: string; text: string; border: string; ico
   live_instagram: { bg: "bg-purple-50", text: "text-purple-700", border: "border-purple-100", icon: Radio },
   live_tiktok: { bg: "bg-purple-50", text: "text-purple-700", border: "border-purple-100", icon: Radio },
   live_youtube: { bg: "bg-purple-50", text: "text-purple-700", border: "border-purple-100", icon: Radio },
+  live_meli: { bg: "bg-purple-50", text: "text-purple-700", border: "border-purple-100", icon: Radio },
   ugc: { bg: "bg-teal-50", text: "text-teal-700", border: "border-teal-100", icon: Camera },
   other: { bg: "bg-slate-100", text: "text-slate-700", border: "border-slate-200", icon: Sparkles },
 };
@@ -161,6 +164,7 @@ const EMPTY_CREATOR_FORM = {
   live_instagram: "0",
   live_tiktok: "0",
   live_youtube: "0",
+  live_meli: "0",
 };
 const EMPTY_PAUTA = {
   title: "",
@@ -776,6 +780,7 @@ function DetailInner() {
         live_instagram: String(d.live_instagram ?? d.live ?? 0),
         live_tiktok: String(d.live_tiktok ?? 0),
         live_youtube: String(d.live_youtube ?? 0),
+        live_meli: String(d.live_meli ?? 0),
       });
     } else {
       setEditingCreator(null);
@@ -880,6 +885,7 @@ function DetailInner() {
           live_instagram: Number(creatorForm.live_instagram) || 0,
           live_tiktok: Number(creatorForm.live_tiktok) || 0,
           live_youtube: Number(creatorForm.live_youtube) || 0,
+          live_meli: Number(creatorForm.live_meli) || 0,
         },
       });
       await alertSuccess(editingCreator ? t("recurringDetail.creatorUpdated") : t("recurringDetail.creatorSaved"));
@@ -931,6 +937,24 @@ function DetailInner() {
     try {
       await api.updatePlanningItem(item.id, { published_url: trimmed, status: "published", approval_flow: "live_link" });
       await alertSuccess(t("recurringDetail.liveLinkSaved"));
+      load();
+    } catch (err) {
+      await alertApiError(err);
+    }
+  }
+
+  async function onConcludeLive(item: PlanningItem) {
+    try {
+      await api.updatePlanningItem(item.id, {
+        status: "published",
+        approval_flow: "live_link",
+        script_status: "approved",
+        video_status: "approved",
+        script_feedback: "",
+        video_feedback: "",
+        feedback_note: "",
+      });
+      await alertSuccess(t("deliveries.inbox.concludedWithoutLinkOk"));
       load();
     } catch (err) {
       await alertApiError(err);
@@ -2069,6 +2093,15 @@ function DetailInner() {
                                   >
                                     {t("recurringDetail.saveLiveLink")}
                                   </button>
+                                  {!done ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => void onConcludeLive(item)}
+                                      className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1 rounded-lg border border-emerald-300 bg-white px-3 py-2 text-xs font-bold whitespace-nowrap text-emerald-800 hover:bg-emerald-50"
+                                    >
+                                      <Check size={12} /> {t("campaignDetail.concludeWithoutLink")}
+                                    </button>
+                                  ) : null}
                                 </div>
                               ) : null}
                             </div>

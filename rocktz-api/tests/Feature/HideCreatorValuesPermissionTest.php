@@ -215,6 +215,7 @@ class HideCreatorValuesPermissionTest extends TestCase
             'live_instagram' => 0,
             'live_tiktok' => 0,
             'live_youtube' => 0,
+            'live_meli' => 0,
         ]);
         $creator = Creator::factory()->active()->create([
             'pricing' => ['reel' => 0, 'story' => 0, 'combo' => 2400],
@@ -266,6 +267,7 @@ class HideCreatorValuesPermissionTest extends TestCase
             'live_instagram' => 0,
             'live_tiktok' => 0,
             'live_youtube' => 0,
+            'live_meli' => 0,
         ]);
         $creator = Creator::factory()->active()->create([
             'pricing' => ['reel' => 1500, 'story' => 400],

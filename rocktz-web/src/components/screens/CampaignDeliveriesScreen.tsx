@@ -38,6 +38,7 @@ import { VideoPoster } from "@/components/VideoPoster";
 import { ContentReactionNote } from "@/components/ContentReactionNote";
 import { alertApiError, alertConfirm, alertSuccess, alertWarning, promptContentReaction, type ContentReactionChoice } from "@/lib/alerts";
 import { reactionPayload } from "@/lib/content-reaction";
+import { isLivePautaType } from "@/lib/pauta-briefing";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { mediaDownloadUrl } from "@/lib/media-playback";
@@ -716,7 +717,10 @@ function DeliveriesInboxInner() {
   }
 
   async function concludeWithoutLink() {
-    if (!selected || busy || selected.sourceType !== "campaign" || !selected.participationId) return;
+    if (!selected || busy) return;
+    const recurringLive = isLivePautaType(selected.formatKey) && Boolean(selected.planningItemId);
+    const campaignDelivery = selected.sourceType === "campaign" && Boolean(selected.participationId);
+    if (!recurringLive && !campaignDelivery) return;
     if (!(await alertConfirm(
       t("deliveries.inbox.concludeWithoutLinkTitle"),
       t("deliveries.inbox.concludeWithoutLinkText"),
@@ -724,14 +728,26 @@ function DeliveriesInboxInner() {
     ))) return;
     setBusy(true);
     try {
-      await api.updateParticipation(selected.participationId, participationPayload(selected, {
-        delivery_status: "published",
-        video_status: "approved",
-        script_status: "approved",
-        revision_details: "",
-        script_feedback: "",
-        video_feedback: "",
-      }));
+      if (recurringLive && selected.planningItemId) {
+        await api.updatePlanningItem(selected.planningItemId, {
+          status: "published",
+          approval_flow: "live_link",
+          script_status: "approved",
+          video_status: "approved",
+          script_feedback: "",
+          video_feedback: "",
+          feedback_note: "",
+        });
+      } else if (selected.participationId) {
+        await api.updateParticipation(selected.participationId, participationPayload(selected, {
+          delivery_status: "published",
+          video_status: "approved",
+          script_status: "approved",
+          revision_details: "",
+          script_feedback: "",
+          video_feedback: "",
+        }));
+      }
       const now = new Date().toISOString();
       patchItem(selected.id, (row) => ({
         ...row,
@@ -1603,7 +1619,7 @@ function ReadingPane({
               >
                 <Link2 size={14} /> {t("deliveries.inbox.concludeWithLink")}
               </button>
-              {item.sourceType === "campaign" ? (
+              {item.sourceType === "campaign" || isLivePautaType(item.formatKey) ? (
                 <button
                   type="button"
                   onClick={onConcludeWithoutLink}

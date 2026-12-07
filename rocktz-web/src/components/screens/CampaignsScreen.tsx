@@ -96,6 +96,7 @@ function formatDeliverablesSummary(deliverables?: Campaign["deliverables"]) {
   const liveInstagram = countValue(deliverables.live_instagram);
   const liveTiktok = countValue(deliverables.live_tiktok);
   const liveYoutube = countValue(deliverables.live_youtube);
+  const liveMeli = countValue(deliverables.live_meli);
   if (reels) parts.push(`${reels}x Reel${reels > 1 ? "s" : ""}`);
   if (stories) parts.push(`${stories}x Stories`);
   if (tiktok) parts.push(`${tiktok}x TikTok`);
@@ -105,6 +106,7 @@ function formatDeliverablesSummary(deliverables?: Campaign["deliverables"]) {
   if (liveInstagram) parts.push(`${liveInstagram}x Live Instagram`);
   if (liveTiktok) parts.push(`${liveTiktok}x Live TikTok`);
   if (liveYoutube) parts.push(`${liveYoutube}x Live YouTube`);
+  if (liveMeli) parts.push(`${liveMeli}x Live Mercado Livre`);
   return parts.join(" + ");
 }
 

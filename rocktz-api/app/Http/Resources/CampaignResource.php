@@ -118,6 +118,7 @@ class CampaignResource extends JsonResource
                 'live_instagram' => $this->deliverable->live_instagram,
                 'live_tiktok' => $this->deliverable->live_tiktok,
                 'live_youtube' => $this->deliverable->live_youtube,
+                'live_meli' => $this->deliverable->live_meli,
                 'deadline_days' => $this->deliverable->deadline_days,
                 'guidelines' => $this->deliverable->guidelines,
             ] : null),

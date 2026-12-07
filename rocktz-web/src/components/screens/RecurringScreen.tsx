@@ -101,7 +101,7 @@ function readAgencyCompany(userId: number): string {
   }
 }
 
-const CONTENT_TYPES = ["reel", "story", "post", "tiktok", "youtube", "live", "pinterest", "blog", "podcast", "unboxing", "ugc", "event", "other"] as const;
+const CONTENT_TYPES = ["reel", "story", "post", "tiktok", "youtube", "live", "live_instagram", "live_tiktok", "live_youtube", "live_meli", "pinterest", "blog", "podcast", "unboxing", "ugc", "event", "other"] as const;
 const ITEM_STATUSES = ["planned", "in_production", "review", "approved", "rejected", "published"] as const;
 const CONTRACT_STATUSES = ["active", "paused", "finished"] as const;
 
@@ -115,6 +115,7 @@ const TYPE_STYLE: Record<string, { bg: string; text: string; border: string; ico
   live_instagram: { bg: "bg-purple-50", text: "text-purple-700", border: "border-purple-100", icon: Radio },
   live_tiktok: { bg: "bg-purple-50", text: "text-purple-700", border: "border-purple-100", icon: Radio },
   live_youtube: { bg: "bg-purple-50", text: "text-purple-700", border: "border-purple-100", icon: Radio },
+  live_meli: { bg: "bg-purple-50", text: "text-purple-700", border: "border-purple-100", icon: Radio },
   pinterest: { bg: "bg-pink-50", text: "text-pink-700", border: "border-pink-100", icon: Pin },
   blog: { bg: "bg-sky-50", text: "text-sky-700", border: "border-sky-100", icon: Newspaper },
   podcast: { bg: "bg-violet-50", text: "text-violet-700", border: "border-violet-100", icon: Mic },
@@ -134,6 +135,7 @@ const QUOTA_PILLS: { keys: string[]; type: string; labelKey: string }[] = [
   { keys: ["live_instagram"], type: "live_instagram", labelKey: "quotaLiveInstagram" },
   { keys: ["live_tiktok"], type: "live_tiktok", labelKey: "quotaLiveTiktok" },
   { keys: ["live_youtube"], type: "live_youtube", labelKey: "quotaLiveYoutube" },
+  { keys: ["live_meli"], type: "live_meli", labelKey: "quotaLiveMeli" },
   { keys: ["pinterest", "pins"], type: "pinterest", labelKey: "quotaPinterest" },
   { keys: ["blog", "artigos", "articles"], type: "blog", labelKey: "quotaBlog" },
   { keys: ["podcast", "podcasts"], type: "podcast", labelKey: "quotaPodcast" },

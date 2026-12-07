@@ -60,7 +60,7 @@ export function itemHasPautaBriefing(item: PautaBriefingItemLike) {
   return pautaBriefingHasContent(parsePautaBriefing(item));
 }
 
-const LIVE_PAUTA_TYPES = new Set(["live", "live_instagram", "live_tiktok", "live_youtube"]);
+const LIVE_PAUTA_TYPES = new Set(["live", "live_instagram", "live_tiktok", "live_youtube", "live_meli"]);
 
 export function isLivePautaType(type?: string | null) {
   return Boolean(type && LIVE_PAUTA_TYPES.has(type));

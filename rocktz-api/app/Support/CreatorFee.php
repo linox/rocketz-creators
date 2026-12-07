@@ -56,6 +56,7 @@ class CreatorFee
             'live_instagram' => 'reel',
             'live_tiktok' => 'tiktok',
             'live_youtube' => 'youtube',
+            'live_meli' => 'reel',
         ];
 
         $total = 0.0;

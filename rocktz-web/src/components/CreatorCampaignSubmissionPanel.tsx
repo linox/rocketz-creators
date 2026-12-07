@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, FileText, Link2, RefreshCw, Send, Video, X } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, FileText, Link2, RefreshCw, Send, Video, X } from "lucide-react";
 import { CampaignSubmittedVideo } from "@/components/CampaignSubmittedVideo";
 import { UploadProgressBar } from "@/components/UploadProgressBar";
 import { VideoSubmissionFields } from "@/components/VideoSubmissionFields";
@@ -44,8 +44,35 @@ type Props = {
 };
 
 export function CreatorCampaignSubmissionPanel(props: Props) {
-  if ((props.row.demands?.length ?? 0) > 0 && props.demandId == null && !props.briefingOnly) {
+  const demand = props.demandId != null
+    ? (props.row.demands ?? []).find((item) => item.id === props.demandId)
+    : undefined;
+
+  if ((props.row.demands?.length ?? 0) > 0 && !demand && !props.briefingOnly) {
     return <CreatorCampaignDemandList {...props} />;
+  }
+
+  if (demand && isLivePautaType(demand.content_type)) {
+    return (
+      <div className={props.embedded ? "flex flex-col gap-3" : "p-5 sm:p-6"}>
+        <CreatorLiveDemandForm
+          row={presentDemand(props.row, demand)}
+          demandId={demand.id}
+          brandPosts={isBrandPosting(props.campaign.posting_profile)}
+          onSubmitted={props.onSubmitted}
+        />
+      </div>
+    );
+  }
+
+  if (demand) {
+    return (
+      <CreatorCampaignSubmissionForm
+        {...props}
+        row={presentDemand(props.row, demand)}
+        demandId={demand.id}
+      />
+    );
   }
 
   return <CreatorCampaignSubmissionForm {...props} />;
@@ -203,6 +230,21 @@ function CreatorLiveDemandForm({
     }
   }
 
+  async function concludeWithoutLink() {
+    setSubmitting(true);
+    try {
+      await api.updateParticipation(row.id, stamp({
+        delivery_status: "published",
+      }));
+      onSubmitted();
+      void alertSuccess(tp("concludedWithoutLink"), undefined, { timerMs: 2000 });
+    } catch (err) {
+      await alertApiError(err);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-3">
       <ContentReactionNotes
@@ -245,6 +287,16 @@ function CreatorLiveDemandForm({
             >
               <Link2 size={14} /> {t("recurringDetail.saveLiveLink")}
             </button>
+            {!isPublished ? (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void concludeWithoutLink()}
+                className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-4 text-[11px] font-bold tracking-wider text-emerald-800 uppercase hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Check size={14} /> {tp("concludeWithoutLink")}
+              </button>
+            ) : null}
           </div>
         )
       ) : scriptSubmitted ? (

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { safeHttpUrl } from "@/lib/safe-http-url";
-import { AlertTriangle, CheckCircle2, Link2, RefreshCw, Send, X } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, Link2, RefreshCw, Send, X } from "lucide-react";
 import { UploadProgressBar } from "@/components/UploadProgressBar";
 import { VideoSubmissionFields } from "@/components/VideoSubmissionFields";
 import { useOptionalUploadManager } from "@/contexts/UploadManagerContext";
@@ -128,6 +128,19 @@ export function CreatorPautaSubmissionPanel({ item, onSubmitted }: Props) {
     try {
       await api.updatePlanningItem(item.id, { published_url: publishedUrl.trim() });
       await alertSuccess(alreadyPublished ? tp("publishedLinkUpdated") : tp("publishedLinkSent"));
+      onSubmitted();
+    } catch (err) {
+      await alertApiError(err);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function concludeLiveWithoutLink() {
+    setSubmitting(true);
+    try {
+      await api.updatePlanningItem(item.id, { status: "published" });
+      await alertSuccess(tp("concludedWithoutLink"));
       onSubmitted();
     } catch (err) {
       await alertApiError(err);
@@ -388,6 +401,16 @@ export function CreatorPautaSubmissionPanel({ item, onSubmitted }: Props) {
         >
           <Link2 size={14} /> {t("recurringDetail.saveLiveLink")}
         </button>
+        {item.status !== "published" ? (
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => void concludeLiveWithoutLink()}
+            className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-4 text-[11px] font-bold tracking-wider text-emerald-800 uppercase hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Check size={14} /> {tp("concludeWithoutLink")}
+          </button>
+        ) : null}
       </div>
     );
 

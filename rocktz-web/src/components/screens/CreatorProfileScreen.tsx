@@ -10,6 +10,7 @@ import { benefitCouponLine } from "@/lib/benefit-coupon";
 import { safeHttpUrl } from "@/lib/safe-http-url";
 import { intlLocale, normalizeLocale } from "@/i18n/locales";
 import {
+  Archive,
   ArrowLeft,
   Briefcase,
   Building2,
@@ -57,6 +58,7 @@ import {
   Loader2,
   Wallet,
 } from "lucide-react";
+import { presentDemand } from "@/lib/campaign-demands";
 import { creatorPautaHeading, itemHasPautaBriefing, itemIsAwaitingPauta } from "@/lib/pauta-briefing";
 import { AppModal } from "@/components/AppModal";
 import { formatMonthLabel, futureMonthCounts, monthQueryValue, MonthScopeBar, pastMonthCounts, planningDemandMonth } from "@/components/MonthScopeBar";
@@ -111,7 +113,7 @@ import { MoneyInput } from "@/components/MoneyInput";
 import { CountrySelect, CurrencySelect, RegionSelect } from "@/components/GeoSelectFields";
 import { usePrivacy } from "@/lib/privacy";
 import { numericIdFromBrowser } from "@/lib/route-id";
-import type { Campaign, Creator, PlanningItem, RecurringContract } from "@/lib/types";
+import type { Campaign, CampaignCreator, CampaignDemand, Creator, PlanningItem, RecurringContract } from "@/lib/types";
 import { useAuth } from "@/lib/use-auth";
 import { HIDDEN_CREATOR_VALUE, userCanModerateCreator, userCanRestoreCreator, userHasPermission, userHidesCreatorValues } from "@/lib/auth";
 
@@ -134,6 +136,7 @@ const QUOTA_PILLS: { keys: string[]; labelKey: string }[] = [
   { keys: ["live_instagram"], labelKey: "quotaLiveInstagram" },
   { keys: ["live_tiktok"], labelKey: "quotaLiveTiktok" },
   { keys: ["live_youtube"], labelKey: "quotaLiveYoutube" },
+  { keys: ["live_meli"], labelKey: "quotaLiveMeli" },
   { keys: ["pinterest", "pins"], labelKey: "quotaPinterest" },
   { keys: ["blog", "artigos", "articles"], labelKey: "quotaBlog" },
   { keys: ["podcast", "podcasts"], labelKey: "quotaPodcast" },
@@ -173,6 +176,44 @@ function campaignRowPace(campaign: Campaign, row: Parameters<typeof displayedCam
   return deliveryPace(state, due);
 }
 
+function demandHeading(demand: CampaignDemand, t: (key: string, options?: Record<string, unknown>) => string) {
+  const line = demand.pauta?.split("\n").map((part) => part.trim()).find(Boolean);
+  if (line) return line.length > 90 ? `${line.slice(0, 87)}…` : line;
+  const format = String(t(`campaignDetail.${demand.content_type}`, { defaultValue: demand.content_type }));
+  return String(t("campaignDetail.demandTitle", { format, n: demand.position, total: demand.total }));
+}
+
+type CampaignDeliveryUnit = {
+  demandId: number | null;
+  title: string;
+  pace: WorkPace;
+  state: ContentDeliveryState;
+};
+
+function campaignDeliveryUnits(campaign: Campaign, row: CampaignCreator, demandTitle: (demand: CampaignDemand) => string): CampaignDeliveryUnit[] {
+  const due = campaignDueDate(campaign, row);
+  const parentState = displayedCampaignDeliveryState(row, campaign.approval_flow, due);
+  const parent: CampaignDeliveryUnit = {
+    demandId: null,
+    title: campaign.name,
+    pace: campaignRowPace(campaign, row, campaignCreatorDeliveryState(row, campaign.approval_flow)),
+    state: parentState,
+  };
+  const demands = row.demands ?? [];
+  if (demands.length === 0) return [parent];
+  const units = demands.map((demand) => {
+    const projected = presentDemand(row, demand);
+    return {
+      demandId: demand.id,
+      title: demandTitle(demand),
+      pace: campaignRowPace(campaign, projected, campaignCreatorDeliveryState(projected, campaign.approval_flow)),
+      state: displayedCampaignDeliveryState(projected, campaign.approval_flow, due),
+    };
+  });
+  if (parent.pace === "owing" && units.every((unit) => unit.pace !== "owing")) return [parent];
+  return units;
+}
+
 function CreatorOwePanel({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
@@ -193,6 +234,55 @@ function CreatorOwePanel({ title, hint, children }: { title: string; hint: strin
         <ChevronDown size={18} className={cn("shrink-0 text-rose-700 transition-transform", open && "rotate-180")} />
       </button>
       {open ? <div className="px-4 pb-4 sm:px-5 sm:pb-5">{children}</div> : null}
+    </section>
+  );
+}
+
+type PendingDeliveryItem = {
+  key: string;
+  title: string;
+  meta: string;
+  owing: boolean;
+  status: string;
+  onOpen: () => void;
+};
+
+function PendingDeliveriesList({ items }: { items: PendingDeliveryItem[] }) {
+  const { t: tp } = useTranslation("profile");
+  if (items.length === 0) return null;
+  return (
+    <section className="overflow-hidden rounded-[20px] border border-slate-200 bg-white shadow-sm">
+      <div className="border-b border-slate-100 px-4 py-3 sm:px-5">
+        <h4 className="m-0 text-sm font-black text-slate-900">{tp("pendingDeliveriesTitle", { count: items.length })}</h4>
+        <p className="m-0 mt-0.5 text-xs text-slate-500">{tp("pendingDeliveriesHint")}</p>
+      </div>
+      <ul className="m-0 flex max-h-96 list-none flex-col gap-2 overflow-y-auto p-3 sm:p-4">
+        {items.map((item) => (
+          <li key={item.key}>
+            <button
+              type="button"
+              onClick={item.onOpen}
+              className={cn(
+                "flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border bg-white px-4 py-3 text-left shadow-sm",
+                item.owing ? "border-rose-200 hover:border-rose-400" : "border-slate-200 hover:border-indigo-300",
+              )}
+            >
+              <span className="min-w-0">
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="truncate text-sm font-black text-slate-900">{item.title}</span>
+                  <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-extrabold tracking-wide uppercase", item.owing ? "bg-rose-600 text-white" : "border border-slate-200 bg-slate-50 text-slate-600")}>
+                    {item.status}
+                  </span>
+                </span>
+                {item.meta ? <span className="mt-0.5 block truncate text-xs font-medium text-slate-500">{item.meta}</span> : null}
+              </span>
+              <span className={cn("shrink-0 rounded-xl px-3 py-2 text-xs font-bold text-white", item.owing ? "bg-rose-600" : "bg-slate-900")}>
+                {item.owing ? tp("youOweAction") : tp("viewDemand")}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -760,9 +850,10 @@ function ProfileInner() {
   const [recurringReady, setRecurringReady] = useState(false);
   const [myCampaignItems, setMyCampaignItems] = useState<Campaign[]>([]);
   const [loadingCampaigns, setLoadingCampaigns] = useState(false);
-  const [campaignSubTab, setCampaignSubTab] = useState<"active" | "applications">("active");
+  const [campaignSubTab, setCampaignSubTab] = useState<"active" | "finished" | "applications">("active");
   const [earningsFilter, setEarningsFilter] = useState<"all" | EarningsKind>("all");
   const [expandedSubmissionId, setExpandedSubmissionId] = useState<number | null>(null);
+  const [submissionDemandId, setSubmissionDemandId] = useState<number | null>(null);
   const [expandedRecurringKey, setExpandedRecurringKey] = useState<string | null>(null);
   const searchParams = useSearchParams();
   const requestedMonth = monthQueryValue(searchParams.get("month"));
@@ -1157,14 +1248,23 @@ function ProfileInner() {
     window.setTimeout(() => scrollDemandIntoView(itemId), 150);
   }, [searchParams, recurringReady, recurring, id]);
 
-  function openSubmission(rowId: number) {
+  function openSubmission(rowId: number, demandId: number | null = null, destination?: "campaigns") {
     setExpandedSubmissionId(rowId);
+    setSubmissionDemandId(demandId);
     setExpandedRecurringKey(null);
+    if (destination === "campaigns" && tab !== "campaigns") goTab("campaigns");
   }
 
-  function openRecurringWork(rowKey: string) {
+  function openRecurringWork(rowKey: string, destination?: "recurring") {
     setExpandedRecurringKey(rowKey);
     setExpandedSubmissionId(null);
+    setSubmissionDemandId(null);
+    if (destination === "recurring" && tab !== "recurring") goTab("recurring");
+  }
+
+  function closeSubmission() {
+    setExpandedSubmissionId(null);
+    setSubmissionDemandId(null);
   }
 
   if (loading) {
@@ -1254,6 +1354,8 @@ function ProfileInner() {
     .filter((item): item is { campaign: Campaign; row: NonNullable<Campaign["applications"]>[number] } => Boolean(item));
 
   const approvedCampaigns = myParticipations.filter((item) => item.row.application_status === "approved");
+  const activeCampaignRows = approvedCampaigns.filter(({ campaign }) => campaign.status !== "finished");
+  const finishedCampaignRows = approvedCampaigns.filter(({ campaign }) => campaign.status === "finished");
   const demandCurrentMonth = currentYearMonth();
   const demandHasSelection = recurringWorkRows.some((work) => recurringWorkInMonth(work, demandMonth, demandCurrentMonth))
     || approvedCampaigns.some((item) => campaignDemandMonth(item.campaign, item.row, demandCurrentMonth) === demandMonth);
@@ -1348,9 +1450,25 @@ function ProfileInner() {
       },
     }];
   });
-  const owedCampaigns = approvedCampaigns.filter(({ campaign, row }) => campaignRowPace(campaign, row, campaignCreatorDeliveryState(row, campaign.approval_flow)) === "owing");
+  const campaignDeliveryRows = approvedCampaigns.flatMap(({ campaign, row }) =>
+    campaignDeliveryUnits(campaign, row, (demand) => demandHeading(demand, ta)).map((unit) => ({
+      key: `campaign-${row.id}-${unit.demandId ?? "base"}`,
+      campaign,
+      row,
+      ...unit,
+    })),
+  );
+  const owingCampaignDeliveries = campaignDeliveryRows.filter((item) => item.pace === "owing");
+  const pendingCampaignDeliveries = campaignDeliveryRows
+    .filter((item) => item.pace !== "done")
+    .sort((a, b) => Number(b.pace === "owing") - Number(a.pace === "owing") || a.title.localeCompare(b.title));
   const owedRecurring = recurringWorkRows.filter((work) => recurringRowPace(work) === "owing");
-  const owedCount = owedCampaigns.length + owedRecurring.length;
+  const pendingRecurringWorks = [...recurringWorkRows]
+    .filter((work) => recurringRowPace(work) !== "done")
+    .sort((a, b) => Number(recurringRowPace(b) === "owing") - Number(recurringRowPace(a) === "owing") || creatorPautaHeading(a.item?.title, a.contract.title).localeCompare(creatorPautaHeading(b.item?.title, b.contract.title)));
+  const owedCount = owingCampaignDeliveries.length + owedRecurring.length;
+  const openCampaignEntry = approvedCampaigns.find((item) => item.row.id === expandedSubmissionId) ?? null;
+  const openRecurringEntry = recurringWorkRows.find((work) => work.key === expandedRecurringKey) ?? null;
   const pendingApplications = myParticipations.filter((item) => item.row.application_status === "pending");
   const invitedApplications = myParticipations.filter((item) => item.row.application_status === "invited");
   const declinedApplications = myParticipations.filter((item) => item.row.application_status === "declined");
@@ -1430,6 +1548,30 @@ function ProfileInner() {
     if (amount > 0) return formatPay(amount);
     return ta("available.toDefine");
   }
+
+  const pendingCampaignList: PendingDeliveryItem[] = pendingCampaignDeliveries.map((item) => ({
+    key: item.key,
+    title: item.title,
+    meta: [
+      item.title === item.campaign.name ? "" : item.campaign.name,
+      item.campaign.company?.name,
+      fmtDate(item.row.delivery_date || item.campaign.delivery_date || item.row.post_date),
+    ].filter(Boolean).join(" · "),
+    owing: item.pace === "owing",
+    status: item.pace === "owing" ? (item.state === "contentOverdue" ? tp("contentOverdue") : tp("owingBadge")) : deliveryLabel(item.state),
+    onOpen: () => openSubmission(item.row.id, item.demandId, "campaigns"),
+  }));
+  const pendingRecurringList: PendingDeliveryItem[] = pendingRecurringWorks.map((work) => {
+    const pace = recurringRowPace(work);
+    return {
+      key: work.key,
+      title: creatorPautaHeading(work.item?.title, work.contract.title),
+      meta: [work.contract.company?.name, work.contract.title, fmtDate(work.item?.planned_date || work.item?.post_date)].filter(Boolean).join(" · "),
+      owing: pace === "owing",
+      status: pace === "owing" ? tp("owingBadge") : pace === "awaiting" ? tp("awaitingDemand") : deliveryLabel(work.deliveryStatus),
+      onOpen: () => openRecurringWork(work.key, "recurring"),
+    };
+  });
 
   const earningsLines = [
     ...approvedCampaigns.flatMap((item) => {
@@ -2552,20 +2694,20 @@ function ProfileInner() {
               {owedCount > 0 ? (
                 <CreatorOwePanel title={tp("youOweTitle", { count: owedCount })} hint={tp("youOweHint")}>
                   <ul className="flex list-none flex-col gap-2 p-0">
-                    {owedCampaigns.map(({ campaign, row }) => (
-                      <li key={`owe-campaign-${row.id}`}>
+                    {owingCampaignDeliveries.map((item) => (
+                      <li key={`owe-${item.key}`}>
                         <button
                           type="button"
-                          onClick={() => openSubmission(row.id)}
+                          onClick={() => openSubmission(item.row.id, item.demandId, "campaigns")}
                           className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-white px-4 py-3 text-left shadow-sm hover:border-rose-400"
                         >
                           <span className="min-w-0">
                             <span className="flex flex-wrap items-center gap-2">
-                              <span className="truncate text-sm font-black text-slate-900">{campaign.name}</span>
-                              <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-white uppercase">{tp("owingBadge")}</span>
+                              <span className="truncate text-sm font-black text-slate-900">{item.title}</span>
+                              <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-white uppercase">{item.state === "contentOverdue" ? tp("contentOverdue") : tp("owingBadge")}</span>
                             </span>
                             <span className="mt-0.5 block truncate text-xs font-medium text-slate-500">
-                              {[campaign.company?.name, fmtDate(row.delivery_date || campaign.delivery_date || row.post_date)].filter(Boolean).join(" · ")}
+                              {[item.title === item.campaign.name ? "" : item.campaign.name, item.campaign.company?.name, fmtDate(item.row.delivery_date || item.campaign.delivery_date || item.row.post_date)].filter(Boolean).join(" · ")}
                             </span>
                           </span>
                           <span className="shrink-0 rounded-xl bg-rose-600 px-3 py-2 text-xs font-bold text-white">{tp("youOweAction")}</span>
@@ -2576,7 +2718,7 @@ function ProfileInner() {
                       <li key={`owe-recurring-${work.key}`}>
                         <button
                           type="button"
-                          onClick={() => openRecurringWork(work.key)}
+                          onClick={() => openRecurringWork(work.key, "recurring")}
                           className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-white px-4 py-3 text-left shadow-sm hover:border-rose-400"
                         >
                           <span className="min-w-0">
@@ -2646,6 +2788,8 @@ function ProfileInner() {
                 />
               </div>
 
+              <PendingDeliveriesList items={pendingCampaignList} />
+
               {loadingCampaigns ? (
                 <div className="flex items-center justify-center rounded-[16px] border border-[#E2E8F0] bg-white p-12">
                   <div className="h-8 w-8 animate-spin rounded-full border-t-2 border-b-2 border-brand-primary" />
@@ -2673,7 +2817,6 @@ function ProfileInner() {
                       approvedCampaigns={campaignsForDemandMonth}
                       expandedSubmissionId={expandedSubmissionId}
                       openSubmission={openSubmission}
-                      onCloseSubmission={() => setExpandedSubmissionId(null)}
                       reloadMyCampaigns={reloadMyCampaigns}
                       applicationLabel={applicationLabel}
                       deliveryLabel={deliveryLabel}
@@ -2692,13 +2835,13 @@ function ProfileInner() {
                 <h3 className="flex items-center gap-1.5 border-b border-slate-100 pb-2 text-xs font-extrabold tracking-widest text-[#0F172A] uppercase">
                   <Repeat size={16} className="text-purple-600" /> {tp("recurringInMonth", { month: demandMonthLabel, count: recurringForDemandMonth.length })}
                 </h3>
+                <PendingDeliveriesList items={pendingRecurringList} />
                 <ActiveRecurringWorksTable
                   month={demandMonthActive}
                   creatorId={profile.id}
                   rows={recurringWorkRows}
                   expandedKey={expandedRecurringKey}
                   openRow={openRecurringWork}
-                  onCloseRow={() => setExpandedRecurringKey(null)}
                   reloadRecurring={reloadRecurring}
                   deliveryLabel={deliveryLabel}
                   deliveryBadgeClass={deliveryBadgeClass}
@@ -2848,7 +2991,7 @@ function ProfileInner() {
                       <li key={`owe-recurring-tab-${work.key}`}>
                         <button
                           type="button"
-                          onClick={() => openRecurringWork(work.key)}
+                          onClick={() => openRecurringWork(work.key, "recurring")}
                           className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-white px-4 py-3 text-left shadow-sm hover:border-rose-400"
                         >
                           <span className="min-w-0">
@@ -2869,13 +3012,13 @@ function ProfileInner() {
               ) : recurringMonthActive === demandCurrentMonth ? null : (
                 <OpenBacklogPanel items={carriedRecurringEntries} />
               )}
+              <PendingDeliveriesList items={pendingRecurringList} />
               <ActiveRecurringWorksTable
                 month={recurringMonthActive}
                 creatorId={profile.id}
                 rows={recurringWorkRows}
                 expandedKey={expandedRecurringKey}
                 openRow={openRecurringWork}
-                onCloseRow={() => setExpandedRecurringKey(null)}
                 reloadRecurring={reloadRecurring}
                 deliveryLabel={deliveryLabel}
                 deliveryBadgeClass={deliveryBadgeClass}
@@ -2899,23 +3042,23 @@ function ProfileInner() {
                 </Link>
               </div>
 
-              {owedCampaigns.length > 0 ? (
-                <CreatorOwePanel title={tp("youOweTitle", { count: owedCampaigns.length })} hint={tp("youOweHint")}>
+              {owingCampaignDeliveries.length > 0 ? (
+                <CreatorOwePanel title={tp("youOweTitle", { count: owingCampaignDeliveries.length })} hint={tp("youOweHint")}>
                   <ul className="flex list-none flex-col gap-2 p-0">
-                    {owedCampaigns.map(({ campaign, row }) => (
-                      <li key={`owe-campaign-tab-${row.id}`}>
+                    {owingCampaignDeliveries.map((item) => (
+                      <li key={`owe-campaign-tab-${item.key}`}>
                         <button
                           type="button"
-                          onClick={() => openSubmission(row.id)}
+                          onClick={() => openSubmission(item.row.id, item.demandId, "campaigns")}
                           className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-white px-4 py-3 text-left shadow-sm hover:border-rose-400"
                         >
                           <span className="min-w-0">
                             <span className="flex flex-wrap items-center gap-2">
-                              <span className="truncate text-sm font-black text-slate-900">{campaign.name}</span>
-                              <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-white uppercase">{tp("owingBadge")}</span>
+                              <span className="truncate text-sm font-black text-slate-900">{item.title}</span>
+                              <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-white uppercase">{item.state === "contentOverdue" ? tp("contentOverdue") : tp("owingBadge")}</span>
                             </span>
                             <span className="mt-0.5 block truncate text-xs font-medium text-slate-500">
-                              {[campaign.company?.name, fmtDate(row.delivery_date || campaign.delivery_date || row.post_date)].filter(Boolean).join(" · ")}
+                              {[item.title === item.campaign.name ? "" : item.campaign.name, item.campaign.company?.name, fmtDate(item.row.delivery_date || item.campaign.delivery_date || item.row.post_date)].filter(Boolean).join(" · ")}
                             </span>
                           </span>
                           <span className="shrink-0 rounded-xl bg-rose-600 px-3 py-2 text-xs font-bold text-white">{tp("youOweAction")}</span>
@@ -2927,12 +3070,16 @@ function ProfileInner() {
               ) : (
                 <OpenBacklogPanel items={carriedCampaignEntries} />
               )}
+              <PendingDeliveriesList items={pendingCampaignList} />
 
-              <div className="flex items-center gap-2 border-b border-slate-200/80 pb-2">
-                <button type="button" onClick={() => setCampaignSubTab("active")} className={cn("inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold", campaignSubTab === "active" ? "bg-slate-900 text-white shadow-sm" : "bg-slate-100 text-slate-600 hover:bg-slate-200")}>
-                  <Briefcase size={14} /> {tp("activeCampaigns", { count: approvedCampaigns.length })}
+              <div className="flex items-center gap-2 overflow-x-auto border-b border-slate-200/80 pb-2">
+                <button type="button" onClick={() => setCampaignSubTab("active")} className={cn("inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold", campaignSubTab === "active" ? "bg-slate-900 text-white shadow-sm" : "bg-slate-100 text-slate-600 hover:bg-slate-200")}>
+                  <Briefcase size={14} /> {tp("activeCampaigns", { count: activeCampaignRows.length })}
                 </button>
-                <button type="button" onClick={() => setCampaignSubTab("applications")} className={cn("inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold", campaignSubTab === "applications" ? "bg-slate-900 text-white shadow-sm" : "bg-slate-100 text-slate-600 hover:bg-slate-200")}>
+                <button type="button" onClick={() => setCampaignSubTab("finished")} className={cn("inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold", campaignSubTab === "finished" ? "bg-slate-900 text-white shadow-sm" : "bg-slate-100 text-slate-600 hover:bg-slate-200")}>
+                  <Archive size={14} /> {tp("finishedCampaigns", { count: finishedCampaignRows.length })}
+                </button>
+                <button type="button" onClick={() => setCampaignSubTab("applications")} className={cn("inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold", campaignSubTab === "applications" ? "bg-slate-900 text-white shadow-sm" : "bg-slate-100 text-slate-600 hover:bg-slate-200")}>
                   <Send size={14} /> {tp("myApplications", { count: listedApplications.length })}
                 </button>
               </div>
@@ -2942,7 +3089,7 @@ function ProfileInner() {
                   <div className="h-8 w-8 animate-spin rounded-full border-t-2 border-b-2 border-brand-primary" />
                 </div>
               ) : campaignSubTab === "active" ? (
-                approvedCampaigns.length === 0 ? (
+                activeCampaignRows.length === 0 ? (
                   <div className="flex flex-col items-center justify-center gap-3 rounded-[16px] border border-dashed border-[#E2E8F0] bg-white p-12 text-center">
                     <div className="rounded-full bg-slate-50 p-3 text-slate-400"><Briefcase size={24} /></div>
                     <h4 className="text-sm font-bold text-slate-800">{tp("noActiveCampaigns")}</h4>
@@ -2953,10 +3100,31 @@ function ProfileInner() {
                   </div>
                 ) : (
                   <ActiveCampaignsTable
-                    approvedCampaigns={approvedCampaigns}
+                    approvedCampaigns={activeCampaignRows}
                     expandedSubmissionId={expandedSubmissionId}
                     openSubmission={openSubmission}
-                    onCloseSubmission={() => setExpandedSubmissionId(null)}
+                    reloadMyCampaigns={reloadMyCampaigns}
+                    applicationLabel={applicationLabel}
+                    deliveryLabel={deliveryLabel}
+                    deliveryBadgeClass={deliveryBadgeClass}
+                    applicationBadgeClass={applicationBadgeClass}
+                    creatorFeeText={creatorFeeText}
+                    fmtDate={fmtDate}
+                    tp={tp as (key: string, options?: Record<string, unknown>) => string}
+                  />
+                )
+              ) : campaignSubTab === "finished" ? (
+                finishedCampaignRows.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center gap-3 rounded-[16px] border border-dashed border-[#E2E8F0] bg-white p-12 text-center">
+                    <div className="rounded-full bg-slate-50 p-3 text-slate-400"><Archive size={24} /></div>
+                    <h4 className="text-sm font-bold text-slate-800">{tp("noFinishedCampaigns")}</h4>
+                    <p className="max-w-sm text-xs leading-relaxed text-[#64748B]">{tp("noFinishedCampaignsHint")}</p>
+                  </div>
+                ) : (
+                  <ActiveCampaignsTable
+                    approvedCampaigns={finishedCampaignRows}
+                    expandedSubmissionId={expandedSubmissionId}
+                    openSubmission={openSubmission}
                     reloadMyCampaigns={reloadMyCampaigns}
                     applicationLabel={applicationLabel}
                     deliveryLabel={deliveryLabel}
@@ -3071,6 +3239,29 @@ function ProfileInner() {
         </div>
       </div>
 
+      {openCampaignEntry ? (
+        <CampaignBriefingModal
+          campaign={openCampaignEntry.campaign}
+          row={openCampaignEntry.row}
+          demandId={submissionDemandId}
+          onClose={closeSubmission}
+          onSubmitted={() => {
+            void reloadMyCampaigns({ silent: true });
+          }}
+          tp={tp as (key: string, options?: Record<string, unknown>) => string}
+        />
+      ) : null}
+      {openRecurringEntry?.item ? (
+        <RecurringBriefingModal
+          work={openRecurringEntry}
+          onClose={() => setExpandedRecurringKey(null)}
+          onSubmitted={() => {
+            setExpandedRecurringKey(null);
+            void reloadRecurring();
+          }}
+          tp={tp as (key: string, options?: Record<string, unknown>) => string}
+        />
+      ) : null}
       {passwordOpen ? <ChangeCreatorPasswordModal creator={creator} onClose={() => setPasswordOpen(false)} /> : null}
       {contractOpen ? (
         <CreatorContractModal
@@ -3271,7 +3462,6 @@ function ActiveRecurringWorksTable({
   rows,
   expandedKey,
   openRow,
-  onCloseRow,
   reloadRecurring,
   deliveryLabel,
   deliveryBadgeClass,
@@ -3284,7 +3474,6 @@ function ActiveRecurringWorksTable({
   rows: RecurringWorkRow[];
   expandedKey: string | null;
   openRow: (key: string) => void;
-  onCloseRow: () => void;
   reloadRecurring: () => Promise<void>;
   deliveryLabel: (status: string | null | undefined) => string;
   deliveryBadgeClass: (status: string | null | undefined) => string;
@@ -3357,10 +3546,6 @@ function ActiveRecurringWorksTable({
   }, [rows, companyFilter, statusFilter, month, tp]);
 
   const monthCount = sections.reduce((sum, section) => sum + section.monthRows.length, 0);
-  const openWork = useMemo(
-    () => rows.find((work) => work.key === expandedKey) ?? null,
-    [rows, expandedKey],
-  );
 
   if (rows.length === 0) {
     return (
@@ -3578,17 +3763,6 @@ function ActiveRecurringWorksTable({
         ))
       )}
     </div>
-    {openWork?.item ? (
-      <RecurringBriefingModal
-        work={openWork}
-        onClose={onCloseRow}
-        onSubmitted={() => {
-          onCloseRow();
-          void reloadRecurring();
-        }}
-        tp={tp}
-      />
-    ) : null}
     </>
   );
 }
@@ -3601,29 +3775,36 @@ type ApprovedCampaignRow = {
 function CampaignBriefingModal({
   campaign,
   row,
+  demandId = null,
   onClose,
   onSubmitted,
   tp,
 }: {
   campaign: Campaign;
   row: NonNullable<Campaign["applications"]>[number];
+  demandId?: number | null;
   onClose: () => void;
   onSubmitted: () => void;
   tp: (key: string, options?: Record<string, unknown>) => string;
 }) {
   const { t: tc, i18n } = useTranslation("common");
+  const { t: ta } = useTranslation("app");
   const uploadManager = useOptionalUploadManager();
+  const demand = demandId != null ? row.demands?.find((item) => item.id === demandId) : undefined;
+  const heading = demand ? demandHeading(demand, ta) : campaign.name;
+  const subtitle = demand ? [campaign.name, campaign.company?.name].filter(Boolean).join(" · ") : campaign.company?.name;
   const lockBackdrop = Boolean(row.pending_upload_id)
-    || Boolean(row.demands?.some((demand) => demand.pending_upload_id || uploadManager?.isSubjectUploading("campaign_creator", demand.id)))
-    || uploadManager?.isSubjectUploading("campaign_creator", row.id);
+    || Boolean(demand?.pending_upload_id)
+    || Boolean(row.demands?.some((item) => item.pending_upload_id || uploadManager?.isSubjectUploading("campaign_creator", item.id)))
+    || uploadManager?.isSubjectUploading("campaign_creator", demand?.id ?? row.id);
 
   return (
     <AppModal onClose={onClose} lockBackdrop={lockBackdrop} zIndexClassName="z-[110]" panelClassName="max-w-3xl">
       <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
         <div className="min-w-0">
           <p className="m-0 text-[10px] font-bold tracking-wider text-slate-400 uppercase">{tp("briefingModalTitle")}</p>
-          <h3 className="m-0 mt-1 truncate text-sm font-black text-slate-900">{campaign.name}</h3>
-          <p className="m-0 mt-0.5 truncate text-xs font-semibold text-slate-500">{campaign.company?.name}</p>
+          <h3 className="m-0 mt-1 truncate text-sm font-black text-slate-900">{heading}</h3>
+          <p className="m-0 mt-0.5 truncate text-xs font-semibold text-slate-500">{subtitle}</p>
           <div className="mt-2">
             <WorkDatePair
               delivery={row.delivery_date || campaign.delivery_date || campaign.end_date}
@@ -3639,9 +3820,10 @@ function CampaignBriefingModal({
       </div>
       <div className="min-h-0 overflow-y-auto">
         <CreatorCampaignSubmissionPanel
-          key={row.id}
+          key={demand ? `${row.id}-${demand.id}` : row.id}
           campaign={campaign}
           row={row}
+          demandId={demand?.id}
           onClose={onClose}
           onSubmitted={onSubmitted}
           showBriefingToggle={false}
@@ -3655,7 +3837,6 @@ function ActiveCampaignsTable({
   approvedCampaigns,
   expandedSubmissionId,
   openSubmission,
-  onCloseSubmission,
   reloadMyCampaigns,
   applicationLabel,
   deliveryLabel,
@@ -3668,7 +3849,6 @@ function ActiveCampaignsTable({
   approvedCampaigns: ApprovedCampaignRow[];
   expandedSubmissionId: number | null;
   openSubmission: (rowId: number) => void;
-  onCloseSubmission: () => void;
   reloadMyCampaigns: (options?: { silent?: boolean }) => Promise<void>;
   applicationLabel: (status: string | null | undefined) => string;
   deliveryLabel: (status: string | null | undefined) => string;
@@ -3717,11 +3897,6 @@ function ActiveCampaignsTable({
     name: item.companyName,
     logoUrl: item.logoUrl,
   })), [filteredRows]);
-
-  const openCampaign = useMemo(
-    () => approvedCampaigns.find((item) => item.row.id === expandedSubmissionId) ?? null,
-    [approvedCampaigns, expandedSubmissionId],
-  );
 
   return (
     <>
@@ -3912,17 +4087,6 @@ function ActiveCampaignsTable({
         </>
       )}
     </div>
-    {openCampaign ? (
-      <CampaignBriefingModal
-        campaign={openCampaign.campaign}
-        row={openCampaign.row}
-        onClose={onCloseSubmission}
-        onSubmitted={() => {
-          void reloadMyCampaigns({ silent: true });
-        }}
-        tp={tp}
-      />
-    ) : null}
     </>
   );
 }

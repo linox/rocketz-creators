@@ -28,6 +28,7 @@ class CampaignDeliverableFactory extends Factory
             'live_instagram' => fake()->numberBetween(0, 1),
             'live_tiktok' => fake()->numberBetween(0, 1),
             'live_youtube' => fake()->numberBetween(0, 1),
+            'live_meli' => fake()->numberBetween(0, 1),
             'deadline_days' => fake()->numberBetween(7, 30),
             'guidelines' => fake()->optional()->paragraph(),
         ];

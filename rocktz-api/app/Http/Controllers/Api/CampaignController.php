@@ -486,6 +486,7 @@ class CampaignController extends Controller
             'deliverables.live_instagram' => ['nullable', 'integer', 'min:0', 'max:50'],
             'deliverables.live_tiktok' => ['nullable', 'integer', 'min:0', 'max:50'],
             'deliverables.live_youtube' => ['nullable', 'integer', 'min:0', 'max:50'],
+            'deliverables.live_meli' => ['nullable', 'integer', 'min:0', 'max:50'],
             'payment_status' => ['nullable', Rule::enum(PaymentStatus::class)],
             'payment_date' => ['nullable', 'date', 'required_if:payment_status,scheduled'],
             'signature_status' => ['nullable', Rule::enum(SignatureStatus::class)],

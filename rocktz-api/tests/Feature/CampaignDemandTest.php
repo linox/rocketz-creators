@@ -760,6 +760,41 @@ class CampaignDemandTest extends TestCase
         $this->assertNull($row->fresh()->deliverables);
     }
 
+    public function test_meli_live_can_be_concluded_without_a_link(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $row = CampaignCreator::factory()->pendingApplication()->create();
+        $row->campaign->deliverable()->create([
+            'live_meli' => 1,
+        ]);
+
+        $this->withToken($admin->createToken('auth')->plainTextToken)
+            ->patchJson("/api/campaign-creators/{$row->id}", [
+                'application_status' => 'approved',
+            ])
+            ->assertOk()
+            ->assertJsonCount(1, 'data.demands')
+            ->assertJsonPath('data.demands.0.content_type', 'live_meli');
+
+        $this->app['auth']->forgetGuards();
+        $live = CampaignDemand::query()
+            ->where('campaign_creator_id', $row->id)
+            ->where('content_type', 'live_meli')
+            ->firstOrFail();
+
+        $this->withToken($row->creator->user->createToken('auth')->plainTextToken)
+            ->patchJson("/api/campaign-creators/{$row->id}", [
+                'demand_id' => $live->id,
+                'delivery_status' => 'published',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.demands.0.delivery_status', 'published')
+            ->assertJsonPath('data.demands.0.content.published_link', null);
+
+        $this->assertNull($live->fresh()->published_link);
+        $this->assertTrue(app(CampaignDemandSync::class)->contentReady($row->fresh()));
+    }
+
     private function approvedWithReels(int $reels): CampaignCreator
     {
         $row = CampaignCreator::factory()->approved()->create();

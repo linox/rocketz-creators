@@ -53,6 +53,7 @@ class RecurringContractController extends Controller
         'live_instagram' => ['type' => ContentType::LiveInstagram, 'format_key' => 'live_instagram'],
         'live_tiktok' => ['type' => ContentType::LiveTiktok, 'format_key' => 'live_tiktok'],
         'live_youtube' => ['type' => ContentType::LiveYoutube, 'format_key' => 'live_youtube'],
+        'live_meli' => ['type' => ContentType::LiveMeli, 'format_key' => 'live_meli'],
     ];
 
     public function __construct(
@@ -750,7 +751,7 @@ class RecurringContractController extends Controller
             $type = $type->value;
         }
 
-        return in_array($type, ['live', 'live_instagram', 'live_tiktok', 'live_youtube'], true);
+        return in_array($type, ['live', 'live_instagram', 'live_tiktok', 'live_youtube', 'live_meli'], true);
     }
 
     private function syncMonthlyDeliverables(RecurringContract $contract, RecurringContractCreator $row, ?string $targetMonth = null): int
@@ -839,8 +840,13 @@ class RecurringContractController extends Controller
 
         if (isset($data['status'])) {
             $status = NotificationService::value($data['status']);
-            if ($status !== ContentPlanningStatus::Review->value) {
+            $publishingLive = $status === ContentPlanningStatus::Published->value
+                && $this->isLiveContentType($item->content_type);
+            if ($status !== ContentPlanningStatus::Review->value && ! $publishingLive) {
                 abort(403, __('auth.forbidden'));
+            }
+            if ($publishingLive && $item->script_status !== StageApprovalStatus::Approved) {
+                abort(422, __('auth.live_awaiting_script_approval'));
             }
         }
 

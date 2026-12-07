@@ -19,10 +19,10 @@ use Illuminate\Validation\ValidationException;
 class CampaignDemandSync
 {
     /** @var list<string> */
-    public const TYPES = ['reels', 'stories', 'tiktok', 'ugc', 'posts', 'youtube', 'live_instagram', 'live_tiktok', 'live_youtube'];
+    public const TYPES = ['reels', 'stories', 'tiktok', 'ugc', 'posts', 'youtube', 'live_instagram', 'live_tiktok', 'live_youtube', 'live_meli'];
 
     /** @var list<string> */
-    public const LIVE_TYPES = ['live', 'live_instagram', 'live_tiktok', 'live_youtube'];
+    public const LIVE_TYPES = ['live', 'live_instagram', 'live_tiktok', 'live_youtube', 'live_meli'];
 
     public function syncCampaign(Campaign $campaign): void
     {
@@ -197,6 +197,7 @@ class CampaignDemandSync
             'live_instagram' => fn (int $count) => $count.'x Live Instagram',
             'live_tiktok' => fn (int $count) => $count.'x Live TikTok',
             'live_youtube' => fn (int $count) => $count.'x Live YouTube',
+            'live_meli' => fn (int $count) => $count.'x Live Mercado Livre',
         ];
         foreach ($labels as $type => $label) {
             $count = (int) ($quota[$type] ?? 0);

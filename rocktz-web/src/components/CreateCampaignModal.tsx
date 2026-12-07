@@ -62,6 +62,7 @@ function formatSummary(counts: Record<string, number>) {
   if (counts.live_instagram) parts.push(`${counts.live_instagram}x Live Instagram`);
   if (counts.live_tiktok) parts.push(`${counts.live_tiktok}x Live TikTok`);
   if (counts.live_youtube) parts.push(`${counts.live_youtube}x Live YouTube`);
+  if (counts.live_meli) parts.push(`${counts.live_meli}x Live Mercado Livre`);
   return parts.join(" + ");
 }
 
@@ -171,6 +172,7 @@ export function CreateCampaignModal({
   const [liveInstagram, setLiveInstagram] = useState(0);
   const [liveTiktok, setLiveTiktok] = useState(0);
   const [liveYoutube, setLiveYoutube] = useState(0);
+  const [liveMeli, setLiveMeli] = useState(0);
   const [summary, setSummary] = useState("");
   const [deadlineDays, setDeadlineDays] = useState(5);
   const [guidelines, setGuidelines] = useState("");
@@ -192,7 +194,7 @@ export function CreateCampaignModal({
 
   if (!open) return null;
 
-  const counts = { reels, stories, tiktok, ugc, posts, youtube, live_instagram: liveInstagram, live_tiktok: liveTiktok, live_youtube: liveYoutube };
+  const counts = { reels, stories, tiktok, ugc, posts, youtube, live_instagram: liveInstagram, live_tiktok: liveTiktok, live_youtube: liveYoutube, live_meli: liveMeli };
   const autoSummary = formatSummary(counts);
 
   function goToTab(id: Tab) {
@@ -246,6 +248,7 @@ export function CreateCampaignModal({
     setLiveInstagram(0);
     setLiveTiktok(0);
     setLiveYoutube(0);
+    setLiveMeli(0);
     setSummary("");
     setDeadlineDays(5);
     setGuidelines("");
@@ -407,6 +410,7 @@ export function CreateCampaignModal({
           live_instagram: liveInstagram,
           live_tiktok: liveTiktok,
           live_youtube: liveYoutube,
+          live_meli: liveMeli,
           summary: summary.trim() || autoSummary || null,
           deadline_days: deadlineDays,
           guidelines: guidelines || null,
@@ -718,6 +722,7 @@ export function CreateCampaignModal({
                     <QtyCard icon={Layers} iconClass="bg-emerald-50 text-emerald-600" title={t("campaigns.fmtPosts")} hint={t("campaigns.fmtPostsHint")} value={posts} onChange={setPosts} />
                     <QtyCard icon={Video} iconClass="bg-red-50 text-red-600" title={t("campaigns.fmtYoutube")} hint={t("campaigns.fmtYoutubeHint")} value={youtube} onChange={setYoutube} />
                     <QtyCard icon={Radio} iconClass="bg-purple-50 text-purple-600" title={t("campaigns.fmtLiveYoutube")} hint={t("campaigns.fmtLiveYoutubeHint")} value={liveYoutube} onChange={setLiveYoutube} />
+                    <QtyCard icon={Radio} iconClass="bg-purple-50 text-purple-600" title={t("campaigns.fmtLiveMeli")} hint={t("campaigns.fmtLiveMeliHint")} value={liveMeli} onChange={setLiveMeli} />
                   </div>
                 </div>
                 <div className="flex flex-col gap-1.5">

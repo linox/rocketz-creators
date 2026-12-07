@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'live_instagram',
     'live_tiktok',
     'live_youtube',
+    'live_meli',
     'deadline_days',
     'guidelines',
 ])]
@@ -43,6 +44,7 @@ class CampaignDeliverable extends Model
             'live_instagram' => 'integer',
             'live_tiktok' => 'integer',
             'live_youtube' => 'integer',
+            'live_meli' => 'integer',
             'deadline_days' => 'integer',
         ];
     }

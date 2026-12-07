@@ -13,6 +13,7 @@ enum ContentType: string
     case LiveInstagram = 'live_instagram';
     case LiveTiktok = 'live_tiktok';
     case LiveYoutube = 'live_youtube';
+    case LiveMeli = 'live_meli';
     case Pinterest = 'pinterest';
     case Blog = 'blog';
     case Podcast = 'podcast';

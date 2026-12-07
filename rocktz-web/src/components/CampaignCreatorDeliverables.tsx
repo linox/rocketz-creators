@@ -4,7 +4,7 @@ import { FormEvent, useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-const TYPES = ["reels", "stories", "live_instagram", "tiktok", "live_tiktok", "ugc", "posts", "youtube", "live_youtube"] as const;
+const TYPES = ["reels", "stories", "live_instagram", "tiktok", "live_tiktok", "ugc", "posts", "youtube", "live_youtube", "live_meli"] as const;
 
 type Counts = Record<(typeof TYPES)[number], string>;
 
@@ -25,6 +25,7 @@ function countsFrom(source?: Record<string, string | number | null> | null): Cou
     live_instagram: String(source?.live_instagram ?? 0),
     live_tiktok: String(source?.live_tiktok ?? 0),
     live_youtube: String(source?.live_youtube ?? 0),
+    live_meli: String(source?.live_meli ?? 0),
   };
 }
 
@@ -39,6 +40,7 @@ function asNumbers(counts: Counts): Record<string, number> {
     live_instagram: Number(counts.live_instagram) || 0,
     live_tiktok: Number(counts.live_tiktok) || 0,
     live_youtube: Number(counts.live_youtube) || 0,
+    live_meli: Number(counts.live_meli) || 0,
   };
 }
 

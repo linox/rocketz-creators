@@ -135,6 +135,7 @@ class ContentPlanningItem extends Model
             ContentType::LiveInstagram->value => 'live_instagram',
             ContentType::LiveTiktok->value => 'live_tiktok',
             ContentType::LiveYoutube->value => 'live_youtube',
+            ContentType::LiveMeli->value => 'live_meli',
         ];
         if ($type && isset($formats[$type->value])) {
             return __('auth.recurring_formats.'.$formats[$type->value]);

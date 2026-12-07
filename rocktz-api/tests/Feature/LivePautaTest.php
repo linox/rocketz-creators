@@ -181,6 +181,33 @@ class LivePautaTest extends TestCase
             ->assertJsonPath('data.status', 'published');
     }
 
+    public function test_creator_can_finish_a_live_without_a_link(): void
+    {
+        $creator = Creator::factory()->active()->create();
+        $item = ContentPlanningItem::factory()->create([
+            'creator_id' => $creator->id,
+            'content_type' => ContentType::LiveMeli,
+            'briefing' => 'Live de lançamento',
+            'status' => ContentPlanningStatus::InProduction,
+            'approval_flow' => ApprovalFlowType::LiveLink,
+            'script_status' => StageApprovalStatus::Approved,
+            'script' => 'Abertura e ofertas',
+        ]);
+        RecurringContractCreator::factory()->create([
+            'recurring_contract_id' => $item->recurring_contract_id,
+            'creator_id' => $creator->id,
+        ]);
+
+        $this->withToken($creator->user->createToken('auth')->plainTextToken)
+            ->patchJson("/api/content-planning-items/{$item->id}", [
+                'status' => ContentPlanningStatus::Published->value,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'published')
+            ->assertJsonPath('data.published_url', null)
+            ->assertJsonPath('data.content_type', 'live_meli');
+    }
+
     public function test_reverting_a_published_link_stays_open_for_the_creator(): void
     {
         $admin = User::factory()->admin()->create();

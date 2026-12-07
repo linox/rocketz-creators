@@ -162,6 +162,7 @@ const FORMAT_LABELS: Array<[string, (count: number) => string]> = [
   ["live_instagram", (count) => `${count}x Live Instagram`],
   ["live_tiktok", (count) => `${count}x Live TikTok`],
   ["live_youtube", (count) => `${count}x Live YouTube`],
+  ["live_meli", (count) => `${count}x Live Mercado Livre`],
 ];
 
 export function formatDeliverableCounts(source?: Record<string, string | number | null> | null) {
