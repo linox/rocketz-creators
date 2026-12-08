@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
-import { calendarSourceTone, getCalendarDays, localDateStr, toDateKey } from "@/lib/calendar";
+import { calendarFormatKeys, calendarSourceTone, getCalendarDays, localDateStr, toDateKey } from "@/lib/calendar";
 import type { CalendarEvent } from "@/lib/types";
 import { intlLocale, normalizeLocale } from "@/i18n/locales";
 
@@ -55,6 +55,9 @@ export function WorkCalendar({
                   <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain pr-0.5">
                     {dayEvents.map((event) => {
                       const tone = calendarSourceTone(event.source);
+                      const formatLabel = calendarFormatKeys(event)
+                        .map((key) => t(`recurring.shortFormats.${key}`, { defaultValue: key }))
+                        .join(" · ");
                       return (
                         <Link
                           key={event.id}
@@ -69,7 +72,7 @@ export function WorkCalendar({
                           {showCompany && event.company?.name ? <p className="truncate text-[9px] font-semibold opacity-70">{event.company.name}</p> : null}
                           <p className="truncate text-[9px] font-medium opacity-80">
                             {t(`calendar.kind.${event.kind}`)}
-                            {event.format ? ` · ${event.format}` : ""}
+                            {formatLabel ? ` · ${formatLabel}` : ""}
                           </p>
                         </Link>
                       );

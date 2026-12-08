@@ -17,6 +17,27 @@ use Illuminate\Validation\Rule;
 
 class CalendarController extends Controller
 {
+    /** @var list<string> */
+    private const FORMAT_ORDER = [
+        'reel',
+        'story',
+        'post',
+        'tiktok',
+        'youtube',
+        'live_instagram',
+        'live_tiktok',
+        'live_youtube',
+        'live_meli',
+        'live',
+        'ugc',
+        'pinterest',
+        'blog',
+        'podcast',
+        'unboxing',
+        'event',
+        'other',
+    ];
+
     public function __invoke(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -45,7 +66,7 @@ class CalendarController extends Controller
     private function campaignEvents(mixed $user, Carbon $start, Carbon $end, string $kind): array
     {
         $query = CampaignCreator::query()
-            ->with(['creator', 'campaign.company'])
+            ->with(['creator', 'campaign.company', 'demands:id,campaign_creator_id,content_type'])
             ->where('application_status', ApplicationStatus::Approved)
             ->whereHas('campaign', function ($campaign) use ($user) {
                 if ($user->role === UserRole::Company) {
@@ -93,10 +114,19 @@ class CalendarController extends Controller
                 'id' => $campaign->company->id,
                 'name' => $campaign->company->name,
             ] : null;
-            $href = '/campaigns/'.$row->campaign_id;
+            $href = '/campaigns/'.$row->campaign_id.'?'.http_build_query([
+                'creator' => (int) $row->creator_id,
+            ]);
             $title = $campaign?->name ?: 'Campaign';
             $status = $row->delivery_status?->value;
             $format = $row->delivery_type;
+            $formats = $this->normalizeFormats($row->demands->pluck('content_type')->all());
+            if ($formats === []) {
+                $formats = $this->formatsFromDeliverables($row->deliverables);
+            }
+            if ($formats === []) {
+                $formats = $this->normalizeFormats([$format]);
+            }
             $deliveryDate = $row->delivery_date ?? $campaign?->delivery_date;
 
             if ($this->includesKind($kind, 'delivery') && $this->inRange($deliveryDate, $start, $end)) {
@@ -108,6 +138,7 @@ class CalendarController extends Controller
                     $deliveryDate->toDateString(),
                     $title,
                     $format,
+                    $formats,
                     $status,
                     $href,
                     $creator,
@@ -123,6 +154,7 @@ class CalendarController extends Controller
                     $row->post_date->toDateString(),
                     $title,
                     $format,
+                    $formats,
                     $status,
                     $href,
                     $creator,
@@ -164,12 +196,13 @@ class CalendarController extends Controller
                 'id' => $item->company->id,
                 'name' => $item->company->name,
             ] : null;
-            $href = '/recurring/'.$item->recurring_contract_id;
+            $href = $item->agencyFocusPath();
             $title = trim((string) $item->title) !== ''
                 ? $item->title
                 : ($item->recurringContract?->title ?: 'Recurring');
             $status = $item->status?->value;
             $format = $item->content_type?->value;
+            $formats = $this->normalizeFormats([$format]);
 
             if ($this->includesKind($kind, 'delivery') && $this->inRange($item->planned_date, $start, $end)) {
                 $events[] = $this->event(
@@ -180,6 +213,7 @@ class CalendarController extends Controller
                     $item->planned_date->toDateString(),
                     $title,
                     $format,
+                    $formats,
                     $status,
                     $href,
                     $creator,
@@ -195,6 +229,7 @@ class CalendarController extends Controller
                     $item->post_date->toDateString(),
                     $title,
                     $format,
+                    $formats,
                     $status,
                     $href,
                     $creator,
@@ -270,6 +305,7 @@ class CalendarController extends Controller
         string $date,
         string $title,
         ?string $format,
+        array $formats,
         ?string $status,
         string $href,
         ?array $creator,
@@ -283,10 +319,92 @@ class CalendarController extends Controller
             'date' => $date,
             'title' => $title,
             'format' => $format,
+            'formats' => $formats,
             'status' => $status,
             'href' => $href,
             'creator' => $creator,
             'company' => $company,
         ];
+    }
+
+    /**
+     * @param  list<mixed>  $values
+     * @return list<string>
+     */
+    private function normalizeFormats(array $values): array
+    {
+        $keys = [];
+        foreach ($values as $value) {
+            $key = $this->normalizeFormat(is_string($value) ? $value : null);
+            if ($key !== null) {
+                $keys[$key] = true;
+            }
+        }
+
+        $ordered = [];
+        foreach (self::FORMAT_ORDER as $key) {
+            if (! isset($keys[$key])) {
+                continue;
+            }
+            $ordered[] = $key;
+            unset($keys[$key]);
+        }
+        foreach (array_keys($keys) as $key) {
+            $ordered[] = $key;
+        }
+
+        return $ordered;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function formatsFromDeliverables(mixed $deliverables): array
+    {
+        if (! is_array($deliverables)) {
+            return [];
+        }
+
+        $values = [];
+        foreach ($deliverables as $key => $count) {
+            if (is_int($key)) {
+                $values[] = is_string($count) ? $count : null;
+
+                continue;
+            }
+            if ((int) $count > 0) {
+                $values[] = (string) $key;
+            }
+        }
+
+        return $this->normalizeFormats($values);
+    }
+
+    private function normalizeFormat(?string $value): ?string
+    {
+        $key = strtolower(trim((string) $value));
+        $key = str_replace([' ', '-'], '_', $key);
+
+        return match ($key) {
+            'reel', 'reels' => 'reel',
+            'story', 'stories' => 'story',
+            'post', 'posts', 'feed' => 'post',
+            'tiktok', 'tik_tok' => 'tiktok',
+            'youtube' => 'youtube',
+            'live' => 'live',
+            'live_instagram', 'instagram_live', 'live_ig' => 'live_instagram',
+            'live_tiktok', 'live_tt' => 'live_tiktok',
+            'live_youtube', 'live_yt' => 'live_youtube',
+            'live_meli', 'live_mercado_livre' => 'live_meli',
+            'pinterest' => 'pinterest',
+            'blog' => 'blog',
+            'podcast' => 'podcast',
+            'unboxing' => 'unboxing',
+            'ugc' => 'ugc',
+            'event', 'evento' => 'event',
+            'other', 'outro' => 'other',
+            '' => null,
+            default => $key,
+        };
     }
 }

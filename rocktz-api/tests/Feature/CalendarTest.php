@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Enums\ApplicationStatus;
+use App\Enums\ContentType;
 use App\Models\Campaign;
 use App\Models\CampaignCreator;
+use App\Models\CampaignDemand;
 use App\Models\ContentPlanningItem;
 use App\Models\RecurringContract;
 use App\Models\User;
@@ -37,7 +39,16 @@ class CalendarTest extends TestCase
             'planned_date' => now()->toDateString(),
             'post_date' => now()->addDays(2)->toDateString(),
             'month' => $month,
+            'content_type' => ContentType::LiveInstagram,
         ]);
+        CampaignDemand::query()->updateOrCreate(
+            ['campaign_creator_id' => $row->id, 'content_type' => 'reels', 'position' => 1],
+            [],
+        );
+        CampaignDemand::query()->updateOrCreate(
+            ['campaign_creator_id' => $row->id, 'content_type' => 'tiktok', 'position' => 1],
+            [],
+        );
 
         $events = $this->withToken($token)
             ->getJson("/api/calendar?month={$month}&kind=all")
@@ -49,6 +60,17 @@ class CalendarTest extends TestCase
         $this->assertContains("campaign:post:{$row->id}", $ids);
         $this->assertContains("recurring:delivery:{$item->id}", $ids);
         $this->assertContains("recurring:post:{$item->id}", $ids);
+
+        $byId = array_column($events, null, 'id');
+        $this->assertSame(
+            '/campaigns/'.$row->campaign_id.'?creator='.$row->creator_id,
+            $byId["campaign:post:{$row->id}"]['href'],
+        );
+        $this->assertSame($item->agencyFocusPath(), $byId["recurring:post:{$item->id}"]['href']);
+        $this->assertStringContainsString('item='.$item->id, $byId["recurring:delivery:{$item->id}"]['href']);
+        $this->assertContains('reel', $byId["campaign:post:{$row->id}"]['formats']);
+        $this->assertContains('tiktok', $byId["campaign:post:{$row->id}"]['formats']);
+        $this->assertSame(['live_instagram'], $byId["recurring:post:{$item->id}"]['formats']);
     }
 
     public function test_creator_only_sees_own_events_and_can_filter_posts(): void

@@ -782,6 +782,7 @@ export type CalendarEvent = {
   date: string;
   title: string;
   format: string | null;
+  formats?: string[];
   status: string | null;
   href: string;
   creator?: { id: number; artistic_name: string; photo_url: string | null } | null;

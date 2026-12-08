@@ -3311,10 +3311,13 @@
     "filterCompanyLabel": "Empresa",
     "filterSourceLabel": "Origem",
     "filterKindLabel": "Tipo",
+    "filterFormatLabel": "Tipo de demanda",
+    "filterFormatAll": "Todos os tipos",
     "filterSearchLabel": "Busca",
     "searchPlaceholder": "Buscar por campanha, criador ou empresa",
     "clearSearch": "Limpar busca",
     "emptySearch": "Nenhum evento encontrado para essa busca.",
+    "emptyFormat": "Nenhum evento com esse tipo de demanda.",
     "noCompany": "Sem empresa",
     "kind": {
       "delivery": "Entrega",

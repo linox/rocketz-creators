@@ -9,7 +9,7 @@ import { Select2Field } from "@/components/Select2Field";
 import { WorkCalendar } from "@/components/WorkCalendar";
 import { api } from "@/lib/api";
 import { alertApiError } from "@/lib/alerts";
-import { calendarSourceTone, currentYearMonth, shiftMonth } from "@/lib/calendar";
+import { CALENDAR_FORMAT_KEYS, calendarFormatKeys, calendarSourceTone, currentYearMonth, shiftMonth } from "@/lib/calendar";
 import { cn } from "@/lib/cn";
 import type { CalendarEvent, CalendarEventKind, Company } from "@/lib/types";
 import { useAuth } from "@/lib/use-auth";
@@ -35,6 +35,7 @@ function CalendarScreenInner() {
   const [month, setMonth] = useState(currentYearMonth());
   const [kind, setKind] = useState<KindFilter>(isCreator ? "all" : "post");
   const [source, setSource] = useState<SourceFilter>("all");
+  const [format, setFormat] = useState("all");
   const [companyId, setCompanyIdState] = useState("all");
   const [query, setQuery] = useState("");
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -94,6 +95,21 @@ function CalendarScreenInner() {
     { value: "recurring", label: t("calendar.filterSourceRecurring") },
   ];
 
+  const formatOptions = useMemo(() => {
+    const known = new Set<string>(CALENDAR_FORMAT_KEYS);
+    const extras = new Set<string>();
+    for (const event of events) {
+      for (const key of calendarFormatKeys(event)) {
+        if (!known.has(key)) extras.add(key);
+      }
+    }
+    const keys = [...CALENDAR_FORMAT_KEYS, ...[...extras].sort((a, b) => a.localeCompare(b, locale))];
+    return [
+      { value: "all", label: t("calendar.filterFormatAll") },
+      ...keys.map((key) => ({ value: key, label: t(`recurring.shortFormats.${key}`, { defaultValue: key }) })),
+    ];
+  }, [events, locale, t]);
+
   const companyOptions = useMemo(() => {
     const byId = new Map<string, string>();
     for (const company of companies) byId.set(String(company.id), company.name);
@@ -115,12 +131,13 @@ function CalendarScreenInner() {
     const term = fold(query.trim());
     return events.filter((event) => {
       if (source !== "all" && event.source !== source) return false;
+      if (format !== "all" && !calendarFormatKeys(event).includes(format)) return false;
       if (isAgency && companyId !== "all" && String(event.company?.id ?? "") !== companyId) return false;
       if (!term) return true;
       const haystack = fold([event.title, event.format, event.creator?.artistic_name, event.company?.name].filter(Boolean).join(" "));
       return haystack.includes(term);
     });
-  }, [events, source, isAgency, companyId, query]);
+  }, [events, source, format, isAgency, companyId, query]);
 
   const agenda = useMemo(
     () => [...visible].sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind)),
@@ -179,7 +196,7 @@ function CalendarScreenInner() {
               ) : null}
             </span>
           </label>
-          <div className={cn("grid gap-3", isAgency ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+          <div className={cn("grid gap-3", isAgency ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3")}>
             {isAgency ? (
               <label className="flex min-w-0 flex-col gap-1.5">
                 <span className="text-[10px] font-extrabold tracking-wider text-slate-500 uppercase">{t("calendar.filterCompanyLabel")}</span>
@@ -193,6 +210,10 @@ function CalendarScreenInner() {
             <label className="flex min-w-0 flex-col gap-1.5">
               <span className="text-[10px] font-extrabold tracking-wider text-slate-500 uppercase">{t("calendar.filterKindLabel")}</span>
               <Select2Field theme="light" value={kind} options={kindOptions} onChange={(value) => setKind(value as KindFilter)} />
+            </label>
+            <label className="flex min-w-0 flex-col gap-1.5">
+              <span className="text-[10px] font-extrabold tracking-wider text-slate-500 uppercase">{t("calendar.filterFormatLabel")}</span>
+              <Select2Field searchable theme="light" value={format} options={formatOptions} onChange={setFormat} />
             </label>
           </div>
         </div>
@@ -210,7 +231,7 @@ function CalendarScreenInner() {
             {!agenda.length ? (
               <div className="py-10 text-center">
                 <CalendarDays size={28} className="mx-auto text-slate-300" />
-                <p className="mt-2 text-sm font-bold text-slate-700">{query.trim() ? t("calendar.emptySearch") : t("calendar.empty")}</p>
+                <p className="mt-2 text-sm font-bold text-slate-700">{query.trim() ? t("calendar.emptySearch") : format !== "all" ? t("calendar.emptyFormat") : t("calendar.empty")}</p>
               </div>
             ) : (
               <div className="flex flex-col gap-6">
@@ -221,6 +242,9 @@ function CalendarScreenInner() {
                       {group.events.map((event) => {
                         const tone = calendarSourceTone(event.source);
                         const showCompanyName = !isAgency && Boolean(event.company?.name);
+                        const formatLabel = calendarFormatKeys(event)
+                          .map((key) => t(`recurring.shortFormats.${key}`, { defaultValue: key }))
+                          .join(" · ");
                         return (
                           <Link key={event.id} href={event.href} className={cn("flex flex-col gap-1 border-l-4 py-3 pl-3 sm:flex-row sm:items-center sm:justify-between", tone.rail)}>
                             <div className="min-w-0">
@@ -237,6 +261,9 @@ function CalendarScreenInner() {
                               <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-extrabold text-slate-600 uppercase">
                                 {t(`calendar.kind.${event.kind}`)}
                               </span>
+                              {formatLabel ? (
+                                <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-extrabold text-slate-700">{formatLabel}</span>
+                              ) : null}
                               <span className="text-xs font-bold text-slate-700">
                                 {new Date(`${event.date}T00:00:00`).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" })}
                               </span>

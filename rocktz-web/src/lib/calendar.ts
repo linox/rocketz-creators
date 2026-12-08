@@ -78,6 +78,52 @@ export function calendarSourceTone(source: CalendarSource) {
 
 export type PlanningDateKind = "delivery" | "post";
 
+export const CALENDAR_FORMAT_KEYS = [
+  "reel",
+  "story",
+  "post",
+  "tiktok",
+  "youtube",
+  "live_instagram",
+  "live_tiktok",
+  "live_youtube",
+  "live_meli",
+  "live",
+  "ugc",
+  "pinterest",
+  "blog",
+  "podcast",
+  "unboxing",
+  "event",
+  "other",
+] as const;
+
+const FORMAT_ALIASES: Record<string, string> = {
+  reels: "reel",
+  stories: "story",
+  posts: "post",
+  feed: "post",
+  tik_tok: "tiktok",
+  instagram_live: "live_instagram",
+  live_ig: "live_instagram",
+  live_tt: "live_tiktok",
+  live_yt: "live_youtube",
+  live_mercado_livre: "live_meli",
+  evento: "event",
+  outro: "other",
+};
+
+export function calendarFormatKeys(event: { formats?: string[] | null; format?: string | null }) {
+  const source = event.formats?.length ? event.formats : event.format ? [event.format] : [];
+  const keys: string[] = [];
+  for (const raw of source) {
+    const normalized = raw.trim().toLowerCase().replace(/[\s-]+/g, "_");
+    const key = FORMAT_ALIASES[normalized] ?? normalized;
+    if (key && !keys.includes(key)) keys.push(key);
+  }
+  return keys;
+}
+
 export function planningDateEvents(item: { id: number; planned_date?: string | null; post_date?: string | null }) {
   const events: { id: number; dateStr: string; kind: PlanningDateKind }[] = [];
   const delivery = toDateKey(item.planned_date);

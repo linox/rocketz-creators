@@ -539,8 +539,12 @@ function DetailInner() {
   );
   const [loading, setLoading] = useState(() => campaign == null);
   const [campaignForId, setCampaignForId] = useState(id);
+  const agendaCreatorApplied = useRef(false);
+  const openedAgendaDemands = useRef(false);
   if (campaignForId !== id) {
     const next = id && id !== "_" ? peekLaravelGet<{ data: Campaign }>(`/campaigns/${id}`)?.data ?? null : null;
+    agendaCreatorApplied.current = false;
+    openedAgendaDemands.current = false;
     setCampaignForId(id);
     setCampaign(next);
     setLoading(next == null);
@@ -549,6 +553,7 @@ function DetailInner() {
   const [companies, setCompanies] = useState<Company[]>([]);
   const [tab, setTab] = useState<Tab>("entregas");
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [layoutReady, setLayoutReady] = useState(false);
   const [expandedIds, setExpandedIds] = useState<number[]>([]);
   const [creatorSearch, setCreatorSearch] = useState("");
   const [creatorFilter, setCreatorFilter] = useState<CreatorFilter>("all");
@@ -712,6 +717,7 @@ function DetailInner() {
     } catch {
       /* ignore */
     }
+    setLayoutReady(true);
   }, []);
 
   function changeCreatorLayout(next: CreatorLayout) {
@@ -771,6 +777,19 @@ function DetailInner() {
   }, [approvedCreators, campaign]);
 
   useEffect(() => {
+    const creatorId = agendaCreatorApplied.current
+      ? 0
+      : Number(new URLSearchParams(window.location.search).get("creator") || 0);
+    if (creatorId > 0) {
+      const match = displayCreators.find((row) => row.creator_id === creatorId);
+      if (match) {
+        agendaCreatorApplied.current = true;
+        if (selectedId !== match.id) setSelectedId(match.id);
+        return;
+      }
+      if (displayCreators.length === 0) return;
+      agendaCreatorApplied.current = true;
+    }
     if (displayCreators.length > 0 && (selectedId == null || !displayCreators.some((row) => row.id === selectedId))) {
       setSelectedId(displayCreators[0].id);
     } else if (displayCreators.length === 0) {
@@ -779,11 +798,34 @@ function DetailInner() {
   }, [displayCreators, selectedId]);
 
   useEffect(() => {
+    if (!layoutReady || openedAgendaDemands.current || isCreator) return;
+    const creatorId = Number(new URLSearchParams(window.location.search).get("creator") || 0);
+    if (!creatorId || !displayCreators.some((row) => row.creator_id === creatorId)) return;
+    openedAgendaDemands.current = true;
+    setCreatorFilter("all");
+    setCreatorSearch("");
+    setTab("entregas");
+    const mobile = window.matchMedia("(max-width: 1023px)").matches;
+    if (mobile || creatorLayout === "grid") setDetailModalOpen(true);
+  }, [layoutReady, displayCreators, isCreator, creatorLayout]);
+
+  useEffect(() => {
     if (isCreator && (tab === "candidaturas" || tab === "financeiro" || tab === "metricas")) setTab("entregas");
   }, [isCreator, tab]);
 
   const selected = displayCreators.find((row) => row.id === selectedId) ?? null;
   const selectedCreator = selected?.creator;
+
+  useEffect(() => {
+    if (!agendaCreatorApplied.current || !selected) return;
+    const creatorId = Number(new URLSearchParams(window.location.search).get("creator") || 0);
+    if (selected.creator_id !== creatorId) return;
+    const timer = window.setTimeout(() => {
+      document.getElementById(`campaign-creator-${selected.id}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [selected, creatorLayout, detailModalOpen]);
+
   const selectedDeliveryState = selected && campaign ? visibleDeliveryState(selected, campaign) : null;
   const selectedDeliveryWhen = selected && campaign ? effectiveCampaignDeliveryDate(selected, campaign) : { date: null, personalized: false };
 
@@ -1923,6 +1965,7 @@ function DetailInner() {
                       return (
                         <div
                           key={row.id}
+                          id={`campaign-creator-${row.id}`}
                           className={cn(
                             "group flex flex-col items-center rounded-xl border bg-white p-2.5 text-center shadow-sm transition-all hover:border-indigo-200 hover:shadow-md",
                             cardTag
@@ -1992,6 +2035,7 @@ function DetailInner() {
                     return (
                       <div
                         key={row.id}
+                        id={`campaign-creator-${row.id}`}
                         onClick={() => {
                           setSelectedId(row.id);
                           const mobile = typeof window !== "undefined" && !window.matchMedia("(min-width: 1024px)").matches;

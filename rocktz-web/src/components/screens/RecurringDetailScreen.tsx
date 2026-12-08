@@ -559,8 +559,10 @@ function DetailInner() {
   }, [focusMonth, focusItemId, contract]);
 
   useEffect(() => {
-    if (openedDemandPanel.current || !focusItemId || isCreator || creatorLayout !== "grid") return;
+    if (openedDemandPanel.current || !focusItemId || isCreator) return;
     if (appliedDemandFocus.current !== `${focusMonth ?? ""}:${focusItemId}`) return;
+    const mobile = window.matchMedia("(max-width: 1023px)").matches;
+    if (!mobile && creatorLayout !== "grid") return;
     openedDemandPanel.current = true;
     setPautasModalOpen(true);
   }, [focusItemId, focusMonth, isCreator, creatorLayout, contract]);
@@ -568,10 +570,11 @@ function DetailInner() {
   useEffect(() => {
     if (!focusItemId || appliedDemandFocus.current !== `${focusMonth ?? ""}:${focusItemId}`) return;
     const timer = window.setTimeout(() => {
+      document.getElementById(`recurring-creator-${selectedCreatorId}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
       document.getElementById(`planning-item-${focusItemId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
     }, 80);
     return () => window.clearTimeout(timer);
-  }, [focusItemId, focusMonth, selectedMonth, selectedCreatorId, showCompleted, contract]);
+  }, [focusItemId, focusMonth, selectedMonth, selectedCreatorId, showCompleted, contract, creatorLayout, pautasModalOpen]);
 
   function changeCreatorLayout(next: CreatorLayout) {
     setCreatorLayout(next);
@@ -1490,6 +1493,7 @@ function DetailInner() {
                     return (
                       <div
                         key={row.id}
+                        id={`recurring-creator-${row.creator_id}`}
                         className={cn(
                           "group relative flex flex-col items-center overflow-hidden rounded-xl border bg-white p-2.5 text-center shadow-sm transition-all hover:border-indigo-200 hover:shadow-md",
                           visibleRibbon ? CARD_TONE[visibleRibbon] : "border-slate-200",
@@ -1570,7 +1574,7 @@ function DetailInner() {
                   }
 
                   return (
-                    <div key={row.id} onClick={() => openCreatorPanel(row.creator_id)} className={cn("relative cursor-pointer overflow-hidden rounded-2xl border bg-white shadow-sm transition-all", selected ? "border-brand-primary bg-indigo-50/10 ring-2 ring-indigo-500/10 shadow-md" : visibleRibbon ? CARD_TONE[visibleRibbon] : "border-slate-200 hover:border-slate-300")}>
+                    <div key={row.id} id={`recurring-creator-${row.creator_id}`} onClick={() => openCreatorPanel(row.creator_id)} className={cn("relative cursor-pointer overflow-hidden rounded-2xl border bg-white shadow-sm transition-all", selected ? "border-brand-primary bg-indigo-50/10 ring-2 ring-indigo-500/10 shadow-md" : visibleRibbon ? CARD_TONE[visibleRibbon] : "border-slate-200 hover:border-slate-300")}>
                       <CreatorRibbon kind={visibleRibbon} label={ribbonLabel(visibleRibbon)} />
                       <div className="space-y-3 p-4">
                         <div className="flex items-center justify-between gap-3">
@@ -1946,6 +1950,7 @@ function DetailInner() {
                       return (
                         <div key={item.id} id={`planning-item-${item.id}`} className={cn(
                           "flex flex-col gap-3 rounded-2xl border bg-white p-4 shadow-sm transition-all hover:border-indigo-200",
+                          focusItemId === item.id && "ring-2 ring-brand-primary/40",
                           revisionRequested
                             ? "border-rose-300 bg-rose-50/40"
                             : newVersion
