@@ -537,6 +537,7 @@ function AvailableInner() {
                 <div className="flex flex-1 flex-col justify-between gap-4 p-5">
                   <div className="flex flex-col gap-2">
                     <h3 className="text-base leading-snug font-bold text-slate-900 transition-colors group-hover:text-brand-primary">{campaign.name}</h3>
+                    {campaign.level?.name ? <p className="text-[11px] font-bold text-indigo-600">{t("campaigns.challengeBadge", { name: campaign.level.name })}</p> : null}
                     <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-500">
                       <Calendar size={13} className="shrink-0 text-slate-400" />
                       <span>{t("available.until", { start: fmtDate(campaign.start_date), end: fmtDate(campaign.end_date) })}</span>
@@ -595,6 +596,7 @@ function AvailableInner() {
                           <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-500 uppercase">{segmentLabel}</span>
                         </div>
                         <h2 className="text-xl font-black text-slate-900 transition-colors group-hover:text-brand-primary">{campaign.name}</h2>
+                        {campaign.level?.name ? <p className="mt-1 text-[11px] font-bold text-indigo-600">{t("campaigns.challengeBadge", { name: campaign.level.name })}</p> : null}
                       </div>
                       <div className="hidden shrink-0 flex-col items-end lg:flex">
                         <span className="text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">{campaign.is_barter || campaign.is_benefit_coupon ? t("available.compensation") : t("available.suggestedCache")}</span>

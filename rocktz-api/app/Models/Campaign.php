@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
     'company_id',
+    'creator_group_id',
     'company_landing_page_id',
     'name',
     'objective',
@@ -124,6 +125,11 @@ class Campaign extends Model
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);
+    }
+
+    public function level(): BelongsTo
+    {
+        return $this->belongsTo(CreatorGroup::class, 'creator_group_id');
     }
 
     public function landingPage(): BelongsTo

@@ -153,6 +153,33 @@
     "unavailable": "This landing page is not available.",
     "loadError": "Could not load this page.",
     "loading": "Loading...",
-    "previewBanner": "Preview — this page is not public yet"
+    "previewBanner": "Preview — this page is not public yet",
+    "viewProgram": "See the program"
+  },
+  "companyProgram": {
+    "title": "Creator program",
+    "level": "Level {{position}}",
+    "subtitle": "Publish, grow your skills and complete challenges to move up at {{name}}.",
+    "points_one": "{{count}} point",
+    "points_other": "{{count}} points",
+    "youAreHere": "You are here",
+    "reached": "Level reached",
+    "locked": "{{count}} points to go",
+    "nextLevel": "Next: {{name}}",
+    "toNext": "{{count}} points to go for {{name}}",
+    "maxLevel": "You are at the top level",
+    "noLevel": "Your score has not opened a level yet",
+    "guestTitle": "Sign in with Creatorz",
+    "guestHint": "Use the same Creatorz by Rocketz login. Your score, level and skills show up on this page.",
+    "skills": "Skills",
+    "skillsHint": "Each skill score becomes points and stays with you when you move up.",
+    "skillEmpty": "No score yet",
+    "challenges": "Challenges",
+    "rewards": "Rewards",
+    "emptyLevels": "This company is still setting up the program levels.",
+    "openPanel": "Go to the dashboard",
+    "notCreator": "This account is not a creator. Sign in with a creator login to see your score.",
+    "joinHint": "Signing in links this program to your Creatorz profile.",
+    "backToLanding": "Back to the brand page"
   }
 }

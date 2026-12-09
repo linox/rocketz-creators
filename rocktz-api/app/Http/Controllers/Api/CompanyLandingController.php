@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\CampaignStatus;
 use App\Enums\LandingSignupStatus;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
@@ -10,9 +11,15 @@ use App\Http\Resources\CompanyLandingSignupResource;
 use App\Models\Company;
 use App\Models\CompanyLandingPage;
 use App\Models\CompanyLandingSignup;
+use App\Models\CompanyLevelQuality;
+use App\Models\CompanyLevelQualityScore;
+use App\Models\CreatorGroup;
 use App\Services\CompanyLandingService;
+use App\Services\LevelProgression;
+use App\Support\MediaUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class CompanyLandingController extends Controller
@@ -26,6 +33,116 @@ class CompanyLandingController extends Controller
         return response()->json([
             'data' => new CompanyLandingPageResource($page),
         ]);
+    }
+
+    public function program(Request $request, string $slug, LevelProgression $progression): JsonResponse
+    {
+        $page = $this->landings->publishedBySlug($slug);
+        $company = $page->company;
+        abort_unless($company, 404, __('auth.landing_unavailable'));
+
+        $levels = CreatorGroup::query()
+            ->where('company_id', $company->id)
+            ->with([
+                'benefits',
+                'challenges' => fn ($query) => $query
+                    ->where('is_secret', false)
+                    ->where('status', '!=', CampaignStatus::PendingAgency->value)
+                    ->orderByDesc('id'),
+            ])
+            ->orderBy('position')
+            ->orderBy('id')
+            ->get();
+
+        $qualities = CompanyLevelQuality::ensureFor($company);
+
+        return response()->json([
+            'data' => [
+                'brand' => [
+                    'slug' => $page->slug,
+                    'display_name' => $page->display_name,
+                    'logo_url' => MediaUrl::publicAbsolute($page->logo_url ?: $company->logo_url),
+                    'banner_url' => MediaUrl::publicAbsolute($page->banner_url),
+                    'primary_color' => $page->primary_color ?: '#8A3FFC',
+                    'button_color' => $page->button_color ?: '#8A3FFC',
+                    'background_color' => $page->background_color ?: '#FDFDFE',
+                    'company_name' => $company->name,
+                ],
+                'levels' => $levels->map(fn (CreatorGroup $level) => [
+                    'id' => $level->id,
+                    'position' => (int) $level->position,
+                    'name' => $level->name,
+                    'description' => $level->description,
+                    'points_required' => (int) $level->points_required,
+                    'benefits' => $level->benefits->map(fn ($benefit) => [
+                        'title' => $benefit->title,
+                        'description' => $benefit->description,
+                    ])->values(),
+                    'challenges' => $level->challenges->map(fn ($challenge) => [
+                        'id' => $challenge->id,
+                        'name' => $challenge->name,
+                    ])->values(),
+                ])->values(),
+                'qualities' => $qualities->map(fn (CompanyLevelQuality $quality) => [
+                    'id' => $quality->id,
+                    'key' => $quality->key,
+                    'name' => $quality->name,
+                    'max_score' => (int) $quality->max_score,
+                    'points' => (int) $quality->points,
+                ])->values(),
+                'viewer' => $this->programViewer($request, $company, $progression),
+            ],
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function programViewer(Request $request, Company $company, LevelProgression $progression): ?array
+    {
+        $user = $request->user('sanctum');
+        if (! $user) {
+            return null;
+        }
+        if ($user->role !== UserRole::Creator || ! $user->creator) {
+            return [
+                'role' => $user->role?->value ?? (string) $user->role,
+                'name' => $user->name,
+            ];
+        }
+
+        $creator = $user->creator;
+        try {
+            $progression->promote($company, [(int) $creator->id]);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        $points = (int) ($progression->pointsFor($company, [(int) $creator->id])[(int) $creator->id]['points'] ?? 0);
+        $membership = DB::table('creator_group_members')
+            ->join('creator_groups', 'creator_groups.id', '=', 'creator_group_members.creator_group_id')
+            ->where('creator_groups.company_id', $company->id)
+            ->where('creator_group_members.creator_id', $creator->id)
+            ->orderByDesc('creator_groups.position')
+            ->first(['creator_groups.id as group_id']);
+        $scores = CompanyLevelQualityScore::query()
+            ->where('creator_id', $creator->id)
+            ->whereIn('company_level_quality_id', CompanyLevelQuality::query()->where('company_id', $company->id)->select('id'))
+            ->get(['company_level_quality_id', 'score']);
+
+        return [
+            'role' => UserRole::Creator->value,
+            'name' => $creator->artistic_name ?: $user->name,
+            'artistic_name' => $creator->artistic_name,
+            'photo_url' => MediaUrl::publicAbsolute($creator->photo_url),
+            'points' => $points,
+            'level_id' => $membership ? (int) $membership->group_id : null,
+            'in_company' => $creator->isInCompanyPool((int) $company->id),
+            'quality_scores' => $scores->map(fn (CompanyLevelQualityScore $score) => [
+                'quality_id' => (int) $score->company_level_quality_id,
+                'score' => (int) $score->score,
+            ])->values(),
+        ];
     }
 
     public function track(Request $request, string $slug): JsonResponse

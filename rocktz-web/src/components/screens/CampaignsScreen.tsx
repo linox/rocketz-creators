@@ -258,7 +258,7 @@ function CampaignCard({
             ) : null}
             {(campaign.creator_groups?.length ?? 0) > 0 ? (
               <span className="flex items-center gap-1 rounded-full border border-indigo-400/40 bg-indigo-950/80 px-2 py-0.5 text-[9px] font-bold tracking-wider text-indigo-100 uppercase backdrop-blur-md">
-                <UsersRound size={10} /> {campaign.creator_groups?.length === 1 ? t("campaigns.groupLimited", { name: campaign.creator_groups[0]?.name }) : t("campaigns.groupsLimited", { count: campaign.creator_groups?.length ?? 0 })}
+                <UsersRound size={10} /> {campaign.creator_group_id ? t("campaigns.challengeBadge", { name: campaign.level?.name || campaign.creator_groups?.[0]?.name }) : campaign.creator_groups?.length === 1 ? t("campaigns.groupLimited", { name: campaign.creator_groups[0]?.name }) : t("campaigns.groupsLimited", { count: campaign.creator_groups?.length ?? 0 })}
               </span>
             ) : null}
             {networkTierI18nKey(tierFromRange(campaign.min_followers, campaign.max_followers)) ? (

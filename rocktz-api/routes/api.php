@@ -40,6 +40,7 @@ Route::get('/health', HealthController::class);
 Route::post('webhooks/resend', ResendWebhookController::class);
 Route::get('mail/unsubscribe/{user}', MailUnsubscribeController::class)->name('mail.unsubscribe')->middleware('signed');
 
+Route::get('landings/{slug}/program', [CompanyLandingController::class, 'program'])->middleware('throttle:public-read');
 Route::get('landings/{slug}', [CompanyLandingController::class, 'showPublic'])->middleware('throttle:public-read');
 Route::post('landings/{slug}/events', [CompanyLandingController::class, 'track'])->middleware('throttle:60,1');
 Route::get('storefronts/{storefront}', [CreatorStorefrontController::class, 'showPublic'])->where('storefront', '[A-Za-z0-9\-]+')->middleware('throttle:public-read');
@@ -197,6 +198,9 @@ Route::middleware(['auth:sanctum', 'actor', 'activity', ThrottleApiTraffic::clas
         Route::delete('creator-groups/{creatorGroup}', [CreatorGroupController::class, 'destroy']);
         Route::post('creator-groups/{creatorGroup}/members', [CreatorGroupController::class, 'attachMember']);
         Route::delete('creator-groups/{creatorGroup}/members/{creator}', [CreatorGroupController::class, 'detachMember']);
+        Route::put('creator-groups/{creatorGroup}/members/{creator}/evaluation', [CreatorGroupController::class, 'evaluate']);
+        Route::patch('companies/{company}/level-program', [CreatorGroupController::class, 'updateProgram']);
+        Route::post('companies/{company}/level-program/apply', [CreatorGroupController::class, 'applyProgram']);
         Route::post('creators', [CreatorController::class, 'store']);
         Route::post('campaigns', [CampaignController::class, 'store']);
         Route::patch('campaigns/{campaign}', [CampaignController::class, 'update']);

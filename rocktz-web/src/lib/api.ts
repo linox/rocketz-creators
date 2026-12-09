@@ -13,6 +13,7 @@ import type {
   ShippingSender,
   Company,
   CreatorGroup,
+  LevelProgram,
   CreatorCoupon,
   CreatorCouponCampaignOption,
   CreatorCouponCreator,
@@ -20,6 +21,7 @@ import type {
   FinancePayment,
   FinancePaymentList,
   CompanyLandingPage,
+  CompanyProgram,
   CompanyLandingSignup,
   CompanyLandingMetrics,
   CalendarEvent,
@@ -121,7 +123,11 @@ export const api = {
   deleteCompany: (id: number) => laravelFetch<{ message: string }>(`/companies/${id}`, { method: "DELETE" }),
   rotateCompanyInviteCode: (id: number) => laravelFetch<Item<Company>>(`/companies/${id}/invite-code`, { method: "POST" }),
   toggleFavorite: (companyId: number, creatorId: number) => laravelFetch<Item<Company>>(`/companies/${companyId}/favorites/${creatorId}`, { method: "POST" }),
-  creatorGroups: (query = "") => laravelFetch<List<CreatorGroup>>(`/creator-groups${query}`),
+  creatorGroups: (query = "") => laravelFetch<List<CreatorGroup> & { program: LevelProgram | null }>(`/creator-groups${query}`),
+  updateLevelProgram: (companyId: number, body: LevelProgram) =>
+    laravelFetch<{ program: LevelProgram }>(`/companies/${companyId}/level-program`, { method: "PATCH", body: JSON.stringify(body) }),
+  applyLevelProgram: (companyId: number) =>
+    laravelFetch<List<CreatorGroup> & { program: LevelProgram | null; moved: number }>(`/companies/${companyId}/level-program/apply`, { method: "POST" }),
   createCreatorGroup: (body: unknown) => laravelFetch<Item<CreatorGroup>>("/creator-groups", { method: "POST", body: JSON.stringify(body) }),
   updateCreatorGroup: (id: number, body: unknown) => laravelFetch<Item<CreatorGroup>>(`/creator-groups/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   deleteCreatorGroup: (id: number) => laravelFetch<{ message: string }>(`/creator-groups/${id}`, { method: "DELETE" }),
@@ -129,6 +135,8 @@ export const api = {
     laravelFetch<Item<CreatorGroup>>(`/creator-groups/${groupId}/members`, { method: "POST", body: JSON.stringify({ creator_id: creatorId }) }),
   detachCreatorGroupMember: (groupId: number, creatorId: number) =>
     laravelFetch<Item<CreatorGroup>>(`/creator-groups/${groupId}/members/${creatorId}`, { method: "DELETE" }),
+  evaluateCreatorGroupMember: (groupId: number, creatorId: number, body: { note?: string | null; scores: { criterion_id: number; score: number }[]; qualities?: { quality_id: number; score: number }[] }) =>
+    laravelFetch<Item<CreatorGroup>>(`/creator-groups/${groupId}/members/${creatorId}/evaluation`, { method: "PUT", body: JSON.stringify(body) }),
   coupons: (query = "") => laravelFetch<List<CreatorCoupon>>(`/coupons${query}`),
   downloadCoupons: (query = "") => laravelDownload(`/coupons/export${query}`),
   couponOptions: (companyId: number) =>
@@ -175,6 +183,7 @@ export const api = {
   payFinancePayment: (id: number) =>
     laravelFetch<{ message: string; data: FinancePayment }>(`/finance-payments/${id}/pay`, { method: "POST" }),
   publicLanding: (slug: string) => laravelFetch<Item<CompanyLandingPage>>(`/landings/${encodeURIComponent(slug)}`),
+  publicLandingProgram: (slug: string) => laravelFetch<Item<CompanyProgram>>(`/landings/${encodeURIComponent(slug)}/program`),
   trackLandingEvent: (slug: string, event: "view" | "cta_click" | "signup_started") =>
     laravelFetch<{ ok: boolean }>(`/landings/${encodeURIComponent(slug)}/events`, { method: "POST", body: JSON.stringify({ event }) }),
   claimLanding: (slug: string) => laravelFetch<Item<CompanyLandingSignup>>(`/landings/${encodeURIComponent(slug)}/claim`, { method: "POST" }),

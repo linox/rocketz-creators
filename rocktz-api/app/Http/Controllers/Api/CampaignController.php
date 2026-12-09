@@ -1137,6 +1137,7 @@ class CampaignController extends Controller
             'max_approved_creators' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:10000'],
             'restrict_to_landing' => ['sometimes', 'boolean'],
             'company_landing_page_id' => ['sometimes', 'nullable', 'integer'],
+            'creator_group_id' => ['sometimes', 'nullable', 'integer', 'exists:creator_groups,id'],
             'creator_group_ids' => ['sometimes', 'array'],
             'creator_group_ids.*' => ['integer', 'distinct', 'exists:creator_groups,id'],
             'min_followers' => ['sometimes', 'nullable', 'integer', 'min:0'],
@@ -1217,11 +1218,55 @@ class CampaignController extends Controller
 
         $data = $this->withBenefitCoupon($request, $data, $creating);
 
-        return $this->withAgencyFeeSplit(
-            $data,
-            $creating ? null : $request->route('campaign'),
-            $user,
+        return $this->withChallengeLevel(
+            $request,
+            $this->withAgencyFeeSplit(
+                $data,
+                $creating ? null : $request->route('campaign'),
+                $user,
+            ),
+            $creating,
         );
+    }
+
+    /**
+     * A challenge belongs to one level and stays visible only to people in it.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function withChallengeLevel(Request $request, array $data, bool $creating): array
+    {
+        $existing = $creating ? null : $request->route('campaign');
+        $campaign = $existing instanceof Campaign ? $existing : null;
+        $ownedId = $campaign?->creator_group_id ? (int) $campaign->creator_group_id : null;
+
+        if (! $creating) {
+            unset($data['creator_group_id']);
+            if ($ownedId) {
+                $data['creator_group_ids'] = [$ownedId];
+            }
+
+            return $data;
+        }
+
+        if (! array_key_exists('creator_group_id', $data) || $data['creator_group_id'] === null) {
+            unset($data['creator_group_id']);
+
+            return $data;
+        }
+
+        $group = CreatorGroup::query()->find((int) $data['creator_group_id']);
+        $companyId = (int) ($data['company_id'] ?? 0);
+        abort_unless(
+            $group && (int) $group->company_id === $companyId,
+            422,
+            __('auth.creator_group_not_in_company'),
+        );
+        $data['creator_group_id'] = $group->id;
+        $data['creator_group_ids'] = [$group->id];
+
+        return $data;
     }
 
     /**

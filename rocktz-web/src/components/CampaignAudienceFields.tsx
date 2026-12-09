@@ -21,6 +21,7 @@ export function CampaignAudienceFields({
   maxFollowers,
   onMinFollowersChange,
   onMaxFollowersChange,
+  lockedLevel = null,
 }: {
   companyId?: number | null;
   groupIds: number[];
@@ -31,6 +32,7 @@ export function CampaignAudienceFields({
   maxFollowers: string;
   onMinFollowersChange: (value: string) => void;
   onMaxFollowersChange: (value: string) => void;
+  lockedLevel?: { id: number; name: string } | null;
 }) {
   const { t } = useTranslation("app");
   const [groups, setGroups] = useState<CreatorGroup[]>([]);
@@ -68,9 +70,13 @@ export function CampaignAudienceFields({
         <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
           <UsersRound size={12} className="text-indigo-600" /> {t("campaigns.audienceTitle")}
         </span>
-        <span className="mt-1 block text-[10px] leading-relaxed text-[#64748B]">{t("campaigns.audienceHint")}</span>
+        <span className="mt-1 block text-[10px] leading-relaxed text-[#64748B]">
+          {lockedLevel ? t("campaigns.challengeLocked", { name: lockedLevel.name }) : t("campaigns.audienceHint")}
+        </span>
       </div>
-      {companyId && groups.length > 0 ? (
+      {lockedLevel ? (
+        <p className="rounded-lg bg-white px-3 py-2 text-xs font-bold text-slate-800">{lockedLevel.name}</p>
+      ) : companyId && groups.length > 0 ? (
         <div className="flex max-h-40 flex-col gap-1.5 overflow-y-auto">
           {groups.map((group) => (
             <label key={group.id} className="flex cursor-pointer items-start gap-2 rounded-lg bg-white px-3 py-2">

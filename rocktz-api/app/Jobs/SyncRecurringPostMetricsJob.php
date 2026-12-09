@@ -3,7 +3,9 @@
 namespace App\Jobs;
 
 use App\Exceptions\SocialMetricsException;
+use App\Models\ContentPlanningItem;
 use App\Models\RecurringContract;
+use App\Services\LevelProgression;
 use App\Services\PostMetricsService;
 use App\Support\MetricsSyncStatus;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -38,6 +40,7 @@ class SyncRecurringPostMetricsJob
                     MetricsSyncStatus::put($key, MetricsSyncStatus::RUNNING, ['progress' => $next]);
                 },
             );
+            $this->promote($contract);
             MetricsSyncStatus::put($key, MetricsSyncStatus::DONE, [
                 'sync' => $sync,
                 'progress' => $progress,
@@ -53,6 +56,26 @@ class SyncRecurringPostMetricsJob
                 'message' => __('auth.post_metrics_unavailable'),
                 'progress' => $progress,
             ]);
+        }
+    }
+
+    private function promote(RecurringContract $contract): void
+    {
+        try {
+            $company = $contract->company;
+            if (! $company) {
+                return;
+            }
+            $creatorIds = ContentPlanningItem::query()
+                ->where('recurring_contract_id', $contract->id)
+                ->when($this->itemId, fn ($query) => $query->whereKey($this->itemId))
+                ->when($this->month, fn ($query) => $query->where('month', $this->month))
+                ->pluck('creator_id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+            app(LevelProgression::class)->promote($company, $creatorIds);
+        } catch (\Throwable $e) {
+            report($e);
         }
     }
 }

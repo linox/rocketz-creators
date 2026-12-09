@@ -153,6 +153,33 @@
     "unavailable": "Esta landing page no está disponible.",
     "loadError": "No fue posible cargar esta página.",
     "loading": "Cargando...",
-    "previewBanner": "Vista previa — esta página aún no es pública"
+    "previewBanner": "Vista previa — esta página aún no es pública",
+    "viewProgram": "Ver el programa"
+  },
+  "companyProgram": {
+    "title": "Programa de creadores",
+    "level": "Nivel {{position}}",
+    "subtitle": "Publica, evoluciona en las habilidades y cumple desafíos para subir de nivel en {{name}}.",
+    "points_one": "{{count}} punto",
+    "points_other": "{{count}} puntos",
+    "youAreHere": "Estás aquí",
+    "reached": "Nivel alcanzado",
+    "locked": "Faltan {{count}} puntos",
+    "nextLevel": "Siguiente: {{name}}",
+    "toNext": "Faltan {{count}} puntos para {{name}}",
+    "maxLevel": "Estás en el nivel más alto",
+    "noLevel": "Tu puntuación todavía no abrió un nivel",
+    "guestTitle": "Entra con Creatorz",
+    "guestHint": "Usa el mismo login de Creatorz by Rocketz. Tu puntuación, nivel y habilidades aparecen en esta página.",
+    "skills": "Habilidades",
+    "skillsHint": "La nota de cada habilidad se vuelve puntos y sigue contigo cuando cambias de nivel.",
+    "skillEmpty": "Todavía sin nota",
+    "challenges": "Desafíos",
+    "rewards": "Recompensas",
+    "emptyLevels": "Esta empresa todavía está armando los niveles del programa.",
+    "openPanel": "Ir al panel",
+    "notCreator": "Esta cuenta no es de creador. Entra con el login de creador para ver tu puntuación.",
+    "joinHint": "Al entrar, este programa queda ligado a tu perfil Creatorz.",
+    "backToLanding": "Volver a la página de la marca"
   }
 }

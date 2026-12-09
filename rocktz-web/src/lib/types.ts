@@ -189,6 +189,26 @@ export type CompanyLandingSignup = {
   created_at?: string | null;
 };
 
+export type CreatorGroupBenefit = {
+  id: number;
+  title: string;
+  description: string | null;
+  position: number;
+};
+
+export type CreatorGroupCriterion = {
+  id: number;
+  name: string;
+  max_score: number;
+  position: number;
+};
+
+export type CreatorGroupEvaluation = {
+  note: string | null;
+  evaluated_at: string | null;
+  scores: { criterion_id: number; score: number }[];
+};
+
 export type CreatorGroupMember = {
   id: number;
   artistic_name: string;
@@ -196,16 +216,83 @@ export type CreatorGroupMember = {
   metrics?: Record<string, number>;
   status?: string | null;
   city?: string | null;
+  points?: number;
+  quality_scores?: { quality_id: number; score: number }[];
+  evaluation?: CreatorGroupEvaluation | null;
 };
 
 export type CreatorGroup = {
   id: number;
   company_id: number;
   company?: { id: number; name: string } | null;
+  position: number;
+  points_required?: number;
   name: string;
   description: string | null;
   members_count: number;
+  benefits?: CreatorGroupBenefit[];
+  criteria?: CreatorGroupCriterion[];
   creators?: CreatorGroupMember[];
+  challenges?: LevelChallenge[];
+};
+
+export type LevelQuality = {
+  id?: number;
+  key: string | null;
+  name: string;
+  max_score: number;
+  points: number;
+  position: number;
+};
+
+export type LevelProgram = {
+  points_per_like: number;
+  points_per_comment: number;
+  points_per_share: number;
+  points_per_view: number;
+  points_per_engagement: number;
+  qualities?: LevelQuality[];
+};
+
+export type CompanyProgram = {
+  brand: {
+    slug: string;
+    display_name: string;
+    logo_url: string | null;
+    banner_url: string | null;
+    primary_color: string;
+    button_color: string;
+    background_color: string;
+    company_name: string;
+  };
+  levels: {
+    id: number;
+    position: number;
+    name: string;
+    description: string | null;
+    points_required: number;
+    benefits: { title: string; description: string | null }[];
+    challenges: { id: number; name: string }[];
+  }[];
+  qualities: { id: number; key: string | null; name: string; max_score: number; points: number }[];
+  viewer: {
+    role: string;
+    name: string;
+    artistic_name?: string | null;
+    photo_url?: string | null;
+    points?: number;
+    level_id?: number | null;
+    in_company?: boolean;
+    quality_scores?: { quality_id: number; score: number }[];
+  } | null;
+};
+
+export type LevelChallenge = {
+  id: number;
+  name: string;
+  status: string;
+  start_date: string | null;
+  end_date: string | null;
 };
 
 export type CreatorCouponCreator = {
@@ -336,6 +423,8 @@ export type Campaign = {
   min_followers?: number | null;
   max_followers?: number | null;
   creator_groups?: { id: number; name: string }[];
+  creator_group_id?: number | null;
+  level?: { id: number; name: string | null } | null;
   landing_page?: { id: number; display_name: string; slug: string } | null;
   company?: { id: number; name: string; logo_url: string | null; status: string; segment?: string | null; country?: string | null; currency?: string | null };
   name: string;

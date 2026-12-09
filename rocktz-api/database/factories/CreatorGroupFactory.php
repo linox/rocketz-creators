@@ -18,6 +18,14 @@ class CreatorGroupFactory extends Factory
     {
         return [
             'company_id' => Company::factory()->active(),
+            'position' => function (array $attributes) {
+                $companyId = $attributes['company_id'] ?? null;
+                if (! is_numeric($companyId)) {
+                    return 1;
+                }
+
+                return (int) CreatorGroup::query()->where('company_id', $companyId)->max('position') + 1;
+            },
             'name' => fake()->words(2, true),
             'description' => fake()->optional()->sentence(),
         ];

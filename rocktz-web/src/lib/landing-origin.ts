@@ -23,6 +23,10 @@ export function companyLandingPath(slug: string) {
   return `/l/${slug}`;
 }
 
+export function companyProgramPath(slug: string) {
+  return `/l/${slug}/programa`;
+}
+
 export async function attachLandingOrigin(user?: AuthUser | null) {
   const slug = getLandingOrigin();
   if (!slug || user?.role !== "creator") return;

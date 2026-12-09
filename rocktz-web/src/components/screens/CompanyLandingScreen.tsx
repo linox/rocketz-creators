@@ -11,7 +11,7 @@ import { PageHeader, StatCard } from "@/components/ui/PageHeader";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { api } from "@/lib/api";
 import { alertApiError, alertSuccess, alertWarning } from "@/lib/alerts";
-import { companyLandingPath } from "@/lib/landing-origin";
+import { companyLandingPath, companyProgramPath } from "@/lib/landing-origin";
 import { mediaPublicUrl } from "@/lib/media-playback";
 import type { CompanyLandingPage } from "@/lib/types";
 import { useAuth } from "@/lib/use-auth";
@@ -216,6 +216,11 @@ function CompanyLandingInner() {
   const publicUrl = useMemo(() => {
     if (typeof window === "undefined" || !form.slug) return "";
     return `${window.location.origin}${companyLandingPath(form.slug)}`;
+  }, [form.slug]);
+
+  const programUrl = useMemo(() => {
+    if (typeof window === "undefined" || !form.slug) return "";
+    return `${window.location.origin}${companyProgramPath(form.slug)}`;
   }, [form.slug]);
 
   const metrics = page?.metrics;
@@ -526,6 +531,14 @@ function CompanyLandingInner() {
                 />
               </div>
             ) : null}
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p className="text-xs font-black tracking-wider text-slate-900 uppercase">{t("companyLanding.programTitle")}</p>
+            <p className="mt-1 text-xs leading-relaxed text-slate-500">{t("companyLanding.programHint")}</p>
+            <p className="mt-2 break-all rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">{programUrl || "—"}</p>
+            <a href={programUrl || "#"} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-[11px] font-bold text-slate-700">
+              <ExternalLink size={13} /> {t("companyLanding.openProgram")}
+            </a>
           </div>
           <div className="rounded-2xl border border-indigo-100 bg-indigo-50 p-5 text-sm text-indigo-950">
             <Globe size={16} className="mb-2 text-indigo-600" />

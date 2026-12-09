@@ -34,6 +34,11 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'invoice_data_campaign',
     'invoice_data_recurring',
     'invoice_data_coupon',
+    'level_points_per_like',
+    'level_points_per_comment',
+    'level_points_per_share',
+    'level_points_per_view',
+    'level_points_per_engagement',
 ])]
 class Company extends Model
 {
@@ -54,6 +59,11 @@ class Company extends Model
             'status' => CompanyStatus::class,
             'invoice_due_day' => 'integer',
             'payment_due_day' => 'integer',
+            'level_points_per_like' => 'integer',
+            'level_points_per_comment' => 'integer',
+            'level_points_per_share' => 'integer',
+            'level_points_per_view' => 'integer',
+            'level_points_per_engagement' => 'integer',
             'invoice_data_campaign' => 'encrypted',
             'invoice_data_recurring' => 'encrypted',
             'invoice_data_coupon' => 'encrypted',

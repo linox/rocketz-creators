@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, Globe, Instagram, Linkedin, X, Youtube } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -16,7 +17,7 @@ import { homePathForUser, isTwoFactorChallenge } from "@/lib/auth";
 import { TwoFactorForm } from "@/components/TwoFactorForm";
 import { api } from "@/lib/api";
 import { getAppLocale } from "@/i18n/config";
-import { attachLandingOrigin, setLandingOrigin } from "@/lib/landing-origin";
+import { attachLandingOrigin, companyProgramPath, setLandingOrigin } from "@/lib/landing-origin";
 import { clearToken, fetchMe, getToken, laravelFetch, persistAuth } from "@/lib/laravel";
 import { mediaPublicUrl } from "@/lib/media-playback";
 import { isValidEmail } from "@/lib/masks";
@@ -188,6 +189,11 @@ export function CompanyPublicLanding({
               {ta("login")}
             </button>
           </p>
+          {page.slug ? (
+            <Link href={companyProgramPath(page.slug)} className="mt-3 inline-flex text-sm font-bold" style={{ color: primary }}>
+              {t("companyLanding.viewProgram")}
+            </Link>
+          ) : null}
         </div>
 
         <div className="mx-auto mt-10 flex flex-wrap items-center justify-center gap-3">

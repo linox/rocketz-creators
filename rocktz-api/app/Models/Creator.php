@@ -133,6 +133,8 @@ class Creator extends Model
     public function creatorGroups(): BelongsToMany
     {
         return $this->belongsToMany(CreatorGroup::class, 'creator_group_members')
+            ->using(CreatorGroupMember::class)
+            ->withPivot(['evaluation_note', 'evaluated_at', 'evaluated_by'])
             ->withTimestamps();
     }
 

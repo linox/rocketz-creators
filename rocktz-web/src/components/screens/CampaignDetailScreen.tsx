@@ -1562,7 +1562,7 @@ function DetailInner() {
                   ) : null}
                   {(campaign.creator_groups?.length ?? 0) > 0 ? (
                     <span className="flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[9px] font-bold text-indigo-700">
-                      <UsersRound size={9} /> {campaign.creator_groups?.length === 1 ? t("campaigns.groupLimited", { name: campaign.creator_groups[0]?.name }) : t("campaigns.groupsLimited", { count: campaign.creator_groups?.length ?? 0 })}
+                      <UsersRound size={9} /> {campaign.creator_group_id ? t("campaigns.challengeBadge", { name: campaign.level?.name || campaign.creator_groups?.[0]?.name }) : campaign.creator_groups?.length === 1 ? t("campaigns.groupLimited", { name: campaign.creator_groups[0]?.name }) : t("campaigns.groupsLimited", { count: campaign.creator_groups?.length ?? 0 })}
                     </span>
                   ) : null}
                   {networkTierI18nKey(tierFromRange(campaign.min_followers, campaign.max_followers)) ? (
@@ -3676,8 +3676,9 @@ function DetailInner() {
                 </div>
                 <CampaignAudienceFields
                   companyId={Number(editForm.company_id) || campaign.company_id}
-                  groupIds={editForm.creator_group_ids}
+                  groupIds={campaign.creator_group_id ? [campaign.creator_group_id] : editForm.creator_group_ids}
                   onGroupIdsChange={(ids) => setEditForm({ ...editForm, creator_group_ids: ids })}
+                  lockedLevel={campaign.creator_group_id ? { id: campaign.creator_group_id, name: campaign.level?.name || campaign.creator_groups?.find((group) => group.id === campaign.creator_group_id)?.name || "" } : null}
                   tier={editForm.network_tier}
                   onTierChange={(value) => setEditForm({ ...editForm, network_tier: value, min_followers: value === "custom" ? editForm.min_followers : "", max_followers: value === "custom" ? editForm.max_followers : "" })}
                   minFollowers={editForm.min_followers}

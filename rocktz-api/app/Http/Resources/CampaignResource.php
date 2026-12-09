@@ -25,6 +25,8 @@ class CampaignResource extends JsonResource
         return [
             'id' => $this->id,
             'company_id' => $this->company_id,
+            'creator_group_id' => $this->creator_group_id ? (int) $this->creator_group_id : null,
+            'level' => $this->levelPayload(),
             'company' => $this->whenLoaded('company', fn () => [
                 'id' => $this->company->id,
                 'name' => $this->company->name,
@@ -138,6 +140,28 @@ class CampaignResource extends JsonResource
             'pending_applications' => $this->when(isset($this->pending_applications_count), (int) $this->pending_applications_count),
             'accepting_applications' => $this->isAcceptingApplications(),
             'created_at' => $this->created_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * @return array{id: int, name: string|null}|null
+     */
+    private function levelPayload(): ?array
+    {
+        if (! $this->creator_group_id) {
+            return null;
+        }
+
+        $name = null;
+        if ($this->relationLoaded('level') && $this->level) {
+            $name = $this->level->name;
+        } elseif ($this->relationLoaded('creatorGroups')) {
+            $name = $this->creatorGroups->firstWhere('id', (int) $this->creator_group_id)?->name;
+        }
+
+        return [
+            'id' => (int) $this->creator_group_id,
+            'name' => $name,
         ];
     }
 

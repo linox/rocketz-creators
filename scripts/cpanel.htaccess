@@ -26,6 +26,7 @@ DirectoryIndex index.html
     RewriteRule ^recurring/ /recurring/_/index.html [L]
     RewriteRule ^training/ /training/_/index.html [L]
     RewriteRule ^l/_/ - [L]
+    RewriteRule ^l/([^/]+)/programa/?$ /l/_/programa/index.html [L]
     RewriteRule ^l/([^/]+)/?$ /landing-seo.php?slug=$1 [L,QSA]
     RewriteRule ^c/_/ - [L]
     RewriteRule ^c/([^/]+)/?$ /storefront-seo.php?slug=$1 [L,QSA]
