@@ -143,12 +143,14 @@ HTML, 200),
                         'edge_owner_to_timeline_media' => [
                             'edges' => [
                                 ['node' => [
-                                    'video_view_count' => 2000,
+                                    'video_play_count' => 2000,
+                                    'video_view_count' => 80,
                                     'edge_liked_by' => ['count' => 400],
                                     'edge_media_to_comment' => ['count' => 40],
                                 ]],
                                 ['node' => [
-                                    'video_view_count' => 1000,
+                                    'video_play_count' => 1000,
+                                    'video_view_count' => 40,
                                     'edge_liked_by' => ['count' => 200],
                                     'edge_media_to_comment' => ['count' => 20],
                                 ]],
@@ -213,11 +215,13 @@ HTML, 200),
                             'edge_owner_to_timeline_media' => [
                                 'edges' => [
                                     ['node' => [
-                                        'video_view_count' => 800,
+                                        'video_play_count' => 800,
+                                        'video_view_count' => 12,
                                         'edge_liked_by' => ['count' => 50],
                                     ]],
                                     ['node' => [
-                                        'video_view_count' => 400,
+                                        'video_play_count' => 400,
+                                        'video_view_count' => 9,
                                         'edge_liked_by' => ['count' => 20],
                                     ]],
                                 ],
@@ -282,6 +286,89 @@ HTML, 200),
             ->assertJsonPath('sync.instagram.followers', 1155)
             ->assertJsonPath('sync.instagram.views', 3000)
             ->assertJsonPath('data.metrics.instagram_views', 3000);
+    }
+
+    public function test_instagram_ignores_video_view_count_when_it_is_the_only_counter(): void
+    {
+        [$creator, $token] = $this->creatorWithToken(['instagram' => 'demo']);
+
+        Http::fake([
+            'https://i.instagram.com/api/v1/users/web_profile_info*' => Http::response([
+                'data' => [
+                    'user' => [
+                        'username' => 'demo',
+                        'edge_followed_by' => ['count' => 1000],
+                        'edge_owner_to_timeline_media' => [
+                            'edges' => [
+                                ['node' => ['shortcode' => 'AAA', 'video_view_count' => 707]],
+                                ['node' => ['shortcode' => 'BBB', 'video_view_count' => 343]],
+                            ],
+                        ],
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $this->withToken($token)
+            ->postJson("/api/creators/{$creator->id}/social-sync", [
+                'network' => 'instagram',
+                'handle' => '@demo',
+                'force' => true,
+            ])
+            ->assertOk()
+            ->assertJsonPath('sync.instagram.followers', 1000)
+            ->assertJsonPath('sync.instagram.views', null);
+    }
+
+    public function test_instagram_average_counts_each_post_once_and_keeps_carousel_as_one(): void
+    {
+        [$creator, $token] = $this->creatorWithToken(['instagram' => 'demo']);
+
+        Http::fake([
+            'https://i.instagram.com/api/v1/users/web_profile_info*' => Http::response([
+                'data' => [
+                    'user' => [
+                        'username' => 'demo',
+                        'edge_followed_by' => ['count' => 1000],
+                        'edge_owner_to_timeline_media' => [
+                            'edges' => [
+                                ['node' => [
+                                    'shortcode' => 'REEL1',
+                                    'video_play_count' => 1000,
+                                    'video_view_count' => 50,
+                                ]],
+                                ['node' => [
+                                    'shortcode' => 'CAROUSEL',
+                                    'video_play_count' => 9000,
+                                    'edge_sidecar_to_children' => [
+                                        'edges' => [
+                                            ['node' => ['shortcode' => 'SLIDE', 'video_play_count' => 1000]],
+                                        ],
+                                    ],
+                                ]],
+                            ],
+                        ],
+                        'edge_felix_video_timeline' => [
+                            'edges' => [
+                                ['node' => [
+                                    'shortcode' => 'REEL1',
+                                    'video_play_count' => 1000,
+                                ]],
+                            ],
+                        ],
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $this->withToken($token)
+            ->postJson("/api/creators/{$creator->id}/social-sync", [
+                'network' => 'instagram',
+                'handle' => '@demo',
+                'force' => true,
+            ])
+            ->assertOk()
+            ->assertJsonPath('sync.instagram.views', 5000);
     }
 
     public function test_instagram_html_extracts_play_counts(): void
@@ -442,6 +529,12 @@ HTML, 200),
                 'user' => [
                     'username' => 'demo',
                     'edge_followed_by' => ['count' => 25116],
+                    'edge_owner_to_timeline_media' => [
+                        'edges' => [
+                            ['node' => ['shortcode' => 'OLD', 'video_view_count' => 100]],
+                            ['node' => ['shortcode' => 'OLDER', 'video_view_count' => 200]],
+                        ],
+                    ],
                 ],
             ], 200),
             'https://api.scrapecreators.com/v2/instagram/user/posts*' => Http::response([
@@ -532,12 +625,14 @@ HTML, 200),
                     'edge_owner_to_timeline_media' => [
                         'edges' => [
                             ['node' => [
-                                'video_view_count' => 4000,
+                                'video_play_count' => 4000,
+                                'video_view_count' => 120,
                                 'edge_liked_by' => ['count' => 100],
                                 'edge_media_to_comment' => ['count' => 10],
                             ]],
                             ['node' => [
-                                'video_view_count' => 2000,
+                                'video_play_count' => 2000,
+                                'video_view_count' => 80,
                                 'edge_liked_by' => ['count' => 50],
                                 'edge_media_to_comment' => ['count' => 5],
                             ]],

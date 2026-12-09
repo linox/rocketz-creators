@@ -874,7 +874,7 @@ class SocialMetricsService
         $likes = [];
 
         foreach ($this->instagramMediaNodes($user, $json) as $node) {
-            $view = $this->mediaViewCount($node);
+            $view = $this->instagramPlayCount($node);
             if ($view) {
                 $views[] = $view;
             }
@@ -908,11 +908,13 @@ class SocialMetricsService
     private function instagramMediaNodes(array $user, array $json): array
     {
         $nodes = [];
+        $seen = [];
         $sources = [
             data_get($user, 'edge_owner_to_timeline_media.edges', []),
             data_get($user, 'edge_felix_video_timeline.edges', []),
             data_get($json, 'items', []),
             data_get($json, 'posts', []),
+            data_get($json, 'reels', []),
         ];
 
         foreach ($sources as $source) {
@@ -924,20 +926,86 @@ class SocialMetricsService
                 if (! is_array($node)) {
                     continue;
                 }
-                $nodes[] = $node;
-                $children = data_get($node, 'edge_sidecar_to_children.edges', $node['carousel_media'] ?? []);
-                if (is_array($children)) {
-                    foreach ($children as $child) {
-                        $childNode = is_array($child) ? ($child['node'] ?? $child) : null;
-                        if (is_array($childNode)) {
-                            $nodes[] = $childNode;
-                        }
-                    }
+                $key = $this->instagramNodeKey($node);
+                if ($key !== '' && isset($seen[$key])) {
+                    continue;
                 }
+                if ($key !== '') {
+                    $seen[$key] = true;
+                }
+                $nodes[] = $node;
             }
         }
 
         return $nodes;
+    }
+
+    /**
+     * @param  array<string, mixed>  $node
+     */
+    private function instagramNodeKey(array $node): string
+    {
+        foreach (['shortcode', 'code', 'pk', 'id'] as $field) {
+            $value = $node[$field] ?? null;
+            if (is_scalar($value) && (string) $value !== '') {
+                return (string) $value;
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Plays shown on Instagram. video_view_count is a different, smaller counter.
+     *
+     * @param  array<string, mixed>  $node
+     */
+    private function instagramPlayCount(array $node): ?int
+    {
+        $plays = $this->positivePlayCount($node);
+        if ($plays) {
+            return $plays;
+        }
+
+        $children = data_get($node, 'edge_sidecar_to_children.edges', $node['carousel_media'] ?? []);
+        if (! is_array($children)) {
+            return null;
+        }
+
+        $best = null;
+        foreach ($children as $child) {
+            $childNode = is_array($child) ? ($child['node'] ?? $child) : null;
+            if (! is_array($childNode)) {
+                continue;
+            }
+            $childPlays = $this->positivePlayCount($childNode);
+            if ($childPlays && ($best === null || $childPlays > $best)) {
+                $best = $childPlays;
+            }
+        }
+
+        return $best;
+    }
+
+    /**
+     * @param  array<string, mixed>  $node
+     */
+    private function positivePlayCount(array $node): ?int
+    {
+        $plays = SocialNumbers::intOrNull(
+            $node['video_play_count']
+                ?? $node['videoPlayCount']
+                ?? $node['ig_play_count']
+                ?? $node['play_count']
+                ?? $node['playCount']
+                ?? data_get($node, 'stats.playCount')
+                ?? data_get($node, 'stats.play_count')
+                ?? data_get($node, 'statistics.play_count')
+                ?? data_get($node, 'statistics.playCount')
+                ?? null
+        );
+
+        return $plays !== null && $plays > 0 ? $plays : null;
     }
 
     /**
@@ -978,7 +1046,6 @@ class SocialMetricsService
     {
         foreach ([
             '/"video_play_count"\s*:\s*"?(\d+)/',
-            '/"video_view_count"\s*:\s*"?(\d+)/',
             '/"ig_play_count"\s*:\s*"?(\d+)/',
             '/"play_count"\s*:\s*"?(\d+)/',
             '/"playCount"\s*:\s*"?(\d+)/',
