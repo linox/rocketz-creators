@@ -304,7 +304,7 @@ export function CompanyCreatorGroupsPanel({
       points_per_engagement: pointsPerEngagementValue,
     };
     if (!qualitiesReady) return weights;
-    const qualityRows = qualities.map((row) => {
+    const qualityRows = qualities.map((row, index) => {
       const maxScore = wholeNumber(row.maxScore, 10);
       const points = wholeNumber(row.points, 1000);
       if (!row.key && !row.name.trim()) return null;
@@ -315,6 +315,7 @@ export function CompanyCreatorGroupsPanel({
         name: row.name.trim(),
         max_score: maxScore,
         points,
+        position: index + 1,
       };
     });
     if (qualityRows.some((row) => row === null)) return null;
@@ -455,9 +456,9 @@ export function CompanyCreatorGroupsPanel({
       const maxScore = Number(quality.maxScore) || 5;
       const score = Number(raw);
       if (!Number.isInteger(score) || score < 1 || score > maxScore) {
-        return [{ invalid: true as const, name: qualityLabel(quality), max: maxScore, quality_id: quality.id, score: 0 }];
+        return [{ invalid: true, name: qualityLabel(quality), max: maxScore, quality_id: quality.id, score: 0 }];
       }
-      return [{ invalid: false as const, name: qualityLabel(quality), max: maxScore, quality_id: quality.id, score }];
+      return [{ invalid: false, name: qualityLabel(quality), max: maxScore, quality_id: quality.id, score }];
     });
     const invalidQuality = qualityScores.find((row) => row.invalid);
     if (invalidQuality) {
