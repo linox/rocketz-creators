@@ -125,6 +125,11 @@ export function CompanyProgramClient() {
 
   return (
     <div className="min-h-screen font-sans" style={{ backgroundColor: brand.background_color || "#F8F5FF" }}>
+      {board.preview ? (
+        <div className="bg-amber-100 px-4 py-2 text-center text-xs font-bold text-amber-950">
+          {t("companyLanding.previewBanner")}
+        </div>
+      ) : null}
       <header className="sticky top-0 z-20 border-b border-black/5 bg-white/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
           <Link href={companyLandingPath(slug)} className="flex min-w-0 items-center gap-3">

@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Enums\CampaignStatus;
 use App\Models\Campaign;
+use App\Models\Company;
 use App\Models\CompanyLandingPage;
 use App\Models\CompanyLevelQuality;
 use App\Models\CompanyLevelQualityScore;
+use App\Models\CompanyUser;
 use App\Models\Creator;
 use App\Models\CreatorGroup;
 use App\Models\User;
@@ -57,6 +59,7 @@ class CompanyProgramTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.brand.display_name', 'Aurora')
             ->assertJsonPath('data.viewer', null)
+            ->assertJsonPath('data.preview', false)
             ->json('data');
         $this->assertSame(['Prata', 'Ouro'], array_column($guest['levels'], 'name'));
         $this->assertSame(['Desafio público'], array_column($guest['levels'][1]['challenges'], 'name'));
@@ -96,5 +99,37 @@ class CompanyProgramTest extends TestCase
         CompanyLandingPage::factory()->create(['slug' => 'rascunho']);
 
         $this->getJson('/api/landings/rascunho/program')->assertNotFound();
+    }
+
+    public function test_the_company_can_preview_its_draft_program(): void
+    {
+        $page = CompanyLandingPage::factory()->create([
+            'slug' => 'rascunho',
+            'display_name' => 'Rascunho',
+        ]);
+        $owner = User::factory()->company()->create();
+        CompanyUser::factory()->active()->create([
+            'user_id' => $owner->id,
+            'company_id' => $page->company_id,
+        ]);
+        $other = User::factory()->company()->create();
+        $otherCompany = Company::factory()->active()->create();
+        CompanyUser::factory()->active()->create([
+            'user_id' => $other->id,
+            'company_id' => $otherCompany->id,
+        ]);
+
+        $this->withToken($owner->createToken('auth')->plainTextToken)
+            ->getJson('/api/landings/rascunho/program')
+            ->assertOk()
+            ->assertJsonPath('data.preview', true)
+            ->assertJsonPath('data.brand.display_name', 'Rascunho');
+
+        $this->flushHeaders();
+        $this->app['auth']->forgetGuards();
+
+        $this->withToken($other->createToken('auth')->plainTextToken)
+            ->getJson('/api/landings/rascunho/program')
+            ->assertNotFound();
     }
 }

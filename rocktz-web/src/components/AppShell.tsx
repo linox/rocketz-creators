@@ -61,7 +61,7 @@ import type { AuthUser } from "@/lib/auth";
 import { userHasPermission } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import { fetchMe, logoutRequest, peekLaravelGet } from "@/lib/laravel";
-import { companyLandingPath } from "@/lib/landing-origin";
+import { companyLandingPath, companyProgramPath } from "@/lib/landing-origin";
 import { APP_VERSION } from "@/lib/app-version";
 import { cacheNavBadges, isNavCacheFresh, peekNavBadges } from "@/lib/session-cache";
 import { usePrivacy } from "@/lib/privacy";
@@ -246,6 +246,7 @@ export function AppShell({ user, onUserChange, children }: { user: AuthUser; onU
   const [editOpen, setEditOpen] = useState(false);
   const [contractOpen, setContractOpen] = useState(false);
   const [companyPublicLandingSlug, setCompanyPublicLandingSlug] = useState<string | null>(null);
+  const [companyProgramSlug, setCompanyProgramSlug] = useState<string | null>(null);
   const needsContract = user.role === "creator" && Boolean(user.creator?.id) && !user.creator?.contract_acceptance;
   const needsFirstPortfolio = user.role === "creator" && Boolean(user.creator?.id) && (user.creator?.portfolio_count ?? 0) < 1;
   const close = () => setOpen(false);
@@ -304,6 +305,7 @@ export function AppShell({ user, onUserChange, children }: { user: AuthUser; onU
   useEffect(() => {
     if (user.role !== "company" || !user.company?.id) {
       setCompanyPublicLandingSlug(null);
+      setCompanyProgramSlug(null);
       return;
     }
 
@@ -312,6 +314,7 @@ export function AppShell({ user, onUserChange, children }: { user: AuthUser; onU
     const cached = peekLaravelGet<{ data: { status?: string; slug?: string | null } }>(`/companies/${companyId}/landing`);
     if (cached?.data) {
       setCompanyPublicLandingSlug(cached.data.status === "published" && cached.data.slug ? cached.data.slug : null);
+      setCompanyProgramSlug(cached.data.slug || null);
       return;
     }
 
@@ -320,9 +323,13 @@ export function AppShell({ user, onUserChange, children }: { user: AuthUser; onU
         if (cancelled) return;
         const page = res.data;
         setCompanyPublicLandingSlug(page.status === "published" && page.slug ? page.slug : null);
+        setCompanyProgramSlug(page.slug || null);
       })
       .catch(() => {
-        if (!cancelled) setCompanyPublicLandingSlug(null);
+        if (!cancelled) {
+          setCompanyPublicLandingSlug(null);
+          setCompanyProgramSlug(null);
+        }
       });
 
     return () => {
@@ -466,6 +473,15 @@ export function AppShell({ user, onUserChange, children }: { user: AuthUser; onU
               { href: "/messages", label: t("messages"), icon: MessageCircle, active: isActive("/messages"), badge: messageUnread },
               { href: "/notifications", label: t("notifications"), icon: Bell, active: isNotificationsActive, badge: unread },
               { href: "/company-landing", label: t("myLanding"), icon: Globe, active: isActive("/company-landing") },
+              companyProgramSlug
+                ? {
+                    href: companyProgramPath(companyProgramSlug),
+                    label: t("viewProgram"),
+                    icon: Sparkles,
+                    active: false,
+                    external: true,
+                  }
+                : null,
               companyPublicLandingSlug
                 ? {
                     href: companyLandingPath(companyPublicLandingSlug),

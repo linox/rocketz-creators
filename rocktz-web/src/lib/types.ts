@@ -285,6 +285,7 @@ export type CompanyProgram = {
     in_company?: boolean;
     quality_scores?: { quality_id: number; score: number }[];
   } | null;
+  preview: boolean;
 };
 
 export type LevelChallenge = {

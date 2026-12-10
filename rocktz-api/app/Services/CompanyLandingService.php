@@ -110,16 +110,24 @@ class CompanyLandingService
         return $page->fresh() ?? $page;
     }
 
-    public function publishedBySlug(string $slug): CompanyLandingPage
+    public function findBySlug(string $slug): CompanyLandingPage
     {
-        $normalized = CompanyLandingPage::normalizeSlug($slug);
         $page = CompanyLandingPage::query()
             ->with('company')
-            ->where('slug', $normalized)
+            ->where('slug', CompanyLandingPage::normalizeSlug($slug))
             ->first();
 
+        abort_unless($page?->company, 404, __('auth.landing_unavailable'));
+
+        return $page;
+    }
+
+    public function publishedBySlug(string $slug): CompanyLandingPage
+    {
+        $page = $this->findBySlug($slug);
+
         abort_unless(
-            $page?->isPublished() && $page->company?->status === CompanyStatus::Active,
+            $page->isPublished() && $page->company?->status === CompanyStatus::Active,
             404,
             __('auth.landing_unavailable'),
         );

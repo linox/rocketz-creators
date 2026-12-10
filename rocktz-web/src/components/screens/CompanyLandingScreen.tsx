@@ -367,6 +367,11 @@ function CompanyLandingInner() {
             <button type="button" onClick={() => setPreview(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700">
               <Eye size={14} /> {t("companyLanding.preview")}
             </button>
+            {programUrl ? (
+              <a href={programUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-xl bg-brand-primary px-4 py-2.5 text-xs font-bold text-white">
+                <ExternalLink size={14} /> {t("companyLanding.programTitle")}
+              </a>
+            ) : null}
           </>
         }
       />

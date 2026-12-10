@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\CampaignStatus;
+use App\Enums\CompanyStatus;
 use App\Enums\LandingSignupStatus;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
@@ -37,9 +38,17 @@ class CompanyLandingController extends Controller
 
     public function program(Request $request, string $slug, LevelProgression $progression): JsonResponse
     {
-        $page = $this->landings->publishedBySlug($slug);
+        $page = $this->landings->findBySlug($slug);
         $company = $page->company;
         abort_unless($company, 404, __('auth.landing_unavailable'));
+        $public = $page->isPublished() && $company->status === CompanyStatus::Active;
+        if (! $public) {
+            $user = $request->user('sanctum');
+            $canPreview = $user
+                && ($user->role === UserRole::Admin
+                    || ($user->role === UserRole::Company && $user->belongsToCompany((int) $company->id)));
+            abort_unless($canPreview, 404, __('auth.landing_unavailable'));
+        }
 
         $levels = CreatorGroup::query()
             ->where('company_id', $company->id)
@@ -91,6 +100,7 @@ class CompanyLandingController extends Controller
                     'points' => (int) $quality->points,
                 ])->values(),
                 'viewer' => $this->programViewer($request, $company, $progression),
+                'preview' => ! $public,
             ],
         ]);
     }

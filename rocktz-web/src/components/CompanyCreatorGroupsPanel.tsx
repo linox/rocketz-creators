@@ -8,6 +8,7 @@ import { CreateCampaignModal } from "@/components/CreateCampaignModal";
 import { Select2Field } from "@/components/Select2Field";
 import { UserAvatar } from "@/components/UserAvatar";
 import { api } from "@/lib/api";
+import { companyProgramPath } from "@/lib/landing-origin";
 import { alertApiError, alertConfirm, alertSuccess, alertWarning } from "@/lib/alerts";
 import { matchesNetworkRange, NETWORK_TIER_BOUNDS, networkSize } from "@/lib/network-size";
 import { usePrivacy } from "@/lib/privacy";
@@ -41,6 +42,7 @@ export function CompanyCreatorGroupsPanel({
   const [search, setSearch] = useState("");
   const [networkFilter, setNetworkFilter] = useState("all");
   const [creating, setCreating] = useState(false);
+  const [programPath, setProgramPath] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [draftName, setDraftName] = useState("");
@@ -145,6 +147,22 @@ export function CompanyCreatorGroupsPanel({
       })
       .catch((err) => {
         if (!cancelled) void alertApiError(err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [companyId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.companyLandings(companyId)
+      .then((res) => {
+        if (cancelled) return;
+        const page = res.data.find((row) => row.status === "published" && row.slug) ?? res.data.find((row) => row.slug);
+        setProgramPath(page?.slug ? companyProgramPath(page.slug) : null);
+      })
+      .catch(() => {
+        if (!cancelled) setProgramPath(null);
       });
     return () => {
       cancelled = true;
@@ -477,9 +495,16 @@ export function CompanyCreatorGroupsPanel({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="m-0 max-w-xl text-sm text-slate-500">{t("creatorGroups.companyHint")}</p>
-        <button type="button" onClick={() => setCreating(true)} className="flex h-11 items-center gap-2 rounded-lg bg-brand-primary px-5 text-sm font-bold text-white shadow-lg shadow-indigo-200 hover:bg-indigo-600">
-          <Plus size={18} /> {t("creatorGroups.new")}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {programPath ? (
+            <Link href={programPath} target="_blank" className="flex h-11 items-center gap-2 rounded-lg border border-brand-primary bg-white px-5 text-sm font-bold text-brand-primary hover:bg-indigo-50">
+              <Trophy size={18} /> {t("creatorGroups.openHotsite")}
+            </Link>
+          ) : null}
+          <button type="button" onClick={() => setCreating(true)} className="flex h-11 items-center gap-2 rounded-lg bg-brand-primary px-5 text-sm font-bold text-white shadow-lg shadow-indigo-200 hover:bg-indigo-600">
+            <Plus size={18} /> {t("creatorGroups.new")}
+          </button>
+        </div>
       </div>
 
       <form noValidate onSubmit={(event) => void saveProgram(event)} className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm">

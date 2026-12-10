@@ -41,7 +41,7 @@ import { alertApiError, alertConfirm, alertSuccess, alertWarning } from "@/lib/a
 import { cn } from "@/lib/cn";
 import { formatLocation, moneyCurrency } from "@/lib/geo";
 import { projectDemand } from "@/lib/campaign-demands";
-import { companyLandingPath } from "@/lib/landing-origin";
+import { companyLandingPath, companyProgramPath } from "@/lib/landing-origin";
 import { usePrivacy } from "@/lib/privacy";
 import type { Campaign, Company, CompanyLandingPage, Creator, PlanningItem, RecurringContract } from "@/lib/types";
 import { userHidesCreatorValues } from "@/lib/auth";
@@ -599,6 +599,16 @@ function CompanyDashboardInner() {
           <Link href={isAdmin ? `/company-landing?companyId=${companyId}` : "/company-landing"} className="rounded-lg bg-violet-700 px-3 py-2 text-[11px] font-bold text-white hover:bg-violet-800">
             {t("companyLanding.title")}
           </Link>
+          {landing?.slug ? (
+            <a
+              href={companyProgramPath(landing.slug)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-lg bg-violet-700 px-3 py-2 text-[11px] font-bold text-white hover:bg-violet-800"
+            >
+              {t("companyLanding.programTitle")}
+            </a>
+          ) : null}
           {landing?.status === "published" && landing.slug ? (
             <a
               href={companyLandingPath(landing.slug)}
