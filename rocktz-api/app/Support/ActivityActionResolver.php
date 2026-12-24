@@ -22,6 +22,7 @@ class ActivityActionResolver
         '#^api/creators/follower-sync$#',
         '#^api/campaigns/[^/]+/post-metrics-sync$#',
         '#^api/recurring-contracts/[^/]+/post-metrics-sync$#',
+        '#^api/creator-programs/[^/]+/hashtag-sync$#',
         '#^api/landings/.+/events$#',
         '#^api/storefronts/.+/events$#',
     ];

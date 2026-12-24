@@ -34,6 +34,7 @@ import {
   Sparkles,
   Store,
   TicketPercent,
+  Trophy,
   UserRound,
   Users,
   UsersRound,
@@ -417,6 +418,7 @@ export function AppShell({ user, onUserChange, children }: { user: AuthUser; onU
           sidebarSection("people", t("groupPeople"), Users, [
             { href: "/creators", label: t("creators"), icon: Users, active: isActive("/creators") },
             { href: "/creator-groups", label: t("creatorGroups"), icon: UsersRound, active: isActive("/creator-groups") },
+            { href: "/creator-programs", label: t("creatorPrograms"), icon: Trophy, active: isActive("/creator-programs") },
             { href: "/companies", label: t("companies"), icon: Building2, active: isActive("/companies") },
           ]),
           sidebarSection("content", t("groupContent"), Layers, [
@@ -454,6 +456,7 @@ export function AppShell({ user, onUserChange, children }: { user: AuthUser; onU
             sidebarSection("people", t("groupPeople"), Users, [
               { href: "/creators", label: t("creators"), icon: Users, active: isActive("/creators") },
               { href: "/creator-groups", label: t("creatorGroups"), icon: UsersRound, active: isActive("/creator-groups") },
+              { href: "/creator-programs", label: t("creatorPrograms"), icon: Trophy, active: isActive("/creator-programs") },
             ]),
             sidebarSection("content", t("groupContent"), Layers, [
               { href: "/campaigns", label: t("campaigns"), icon: Megaphone, active: isActive("/campaigns") },
@@ -496,6 +499,7 @@ export function AppShell({ user, onUserChange, children }: { user: AuthUser; onU
         : [
             sidebarSection("content", t("groupContent"), Layers, [
               { href: "/available-campaigns", label: t("availableCampaigns"), icon: Sparkles, active: isAvailableCampaignsActive },
+              { href: "/creator-programs", label: t("creatorPrograms"), icon: Trophy, active: isActive("/creator-programs") },
               { href: "/training", label: t("training"), icon: GraduationCap, active: isActive("/training") },
               creatorProfileBase ? { href: `${creatorProfileBase}?tab=campaigns`, label: t("myCampaigns"), icon: Megaphone, active: isCreatorCampaignsActive } : null,
               showRecurringNav && creatorProfileBase

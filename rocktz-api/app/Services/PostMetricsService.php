@@ -230,6 +230,11 @@ class PostMetricsService
         return $results;
     }
 
+    public function snapshot(PostLink $link, ?int $followers = null, bool $force = false): PostSnapshot
+    {
+        return $this->snapshotFor($link, $followers, $force);
+    }
+
     private function snapshotFor(PostLink $link, ?int $followers, bool $force): PostSnapshot
     {
         if (! $force) {

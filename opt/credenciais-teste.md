@@ -31,6 +31,7 @@ Ana é o perfil completo (portfólio, contrato aceito, Pix, Instagram `@ana.ugc`
 |---|---|---|---|---|
 | `empresa@rocketz.test` | Marca Aurora | active | São Paulo | `/company-dashboard` |
 | `pending.empresa@rocketz.test` | Studio Lumen | pending | Rio de Janeiro | `/company-dashboard` |
+| `cricut@rocketz.test` | Cricut | active | São Paulo | `/company-dashboard` |
 
 Senha de ambas: `password`.
 
@@ -49,6 +50,7 @@ camila.creator@rocketz.test     password    criador paused
 diego.creator@rocketz.test      password    criador rejected
 empresa@rocketz.test            password    empresa active
 pending.empresa@rocketz.test    password    empresa pending
+cricut@rocketz.test             password    empresa Cricut
 ```
 
 Só para ambiente local / homologação. Não usar em produção.

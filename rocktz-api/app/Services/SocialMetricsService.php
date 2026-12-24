@@ -1264,6 +1264,272 @@ class SocialMetricsService
         }
     }
 
+    /**
+     * Recent public Instagram posts for a handle, including caption and stats.
+     *
+     * @return list<array{shortcode: string, url: string, caption: string, likes: int|null, comments: int|null, views: int|null, taken_at: int|null, is_video: bool, owner: string}>
+     */
+    public function instagramRecentPosts(string $handle): array
+    {
+        $handle = SocialHandle::instagram($handle);
+        if ($handle === '') {
+            return [];
+        }
+
+        $posts = $this->mapInstagramPosts($handle, $this->instagramProfileJson($handle) ?? []);
+        if ($posts !== [] || $this->scrapeCreatorsKey() === '') {
+            return $posts;
+        }
+
+        try {
+            $json = $this->scrapeCreatorsGet('/v2/instagram/user/posts', ['handle' => $handle]);
+        } catch (\Throwable) {
+            return [];
+        }
+
+        return $this->mapInstagramPosts($handle, $json);
+    }
+
+    /**
+     * Public Instagram posts found by hashtag search.
+     *
+     * @return list<array{shortcode: string, url: string, caption: string, likes: int|null, comments: int|null, views: int|null, taken_at: int|null, is_video: bool, owner: string}>
+     */
+    public function instagramHashtagPosts(string $hashtag, int $pages = 2): array
+    {
+        $tag = ltrim(trim($hashtag), '#');
+        if ($tag === '' || $this->scrapeCreatorsKey() === '') {
+            return [];
+        }
+
+        $posts = [];
+        $seen = [];
+        $cursor = null;
+        $limit = max(1, min($pages, 3));
+
+        for ($page = 1; $page <= $limit; $page++) {
+            $query = [
+                'hashtag' => $tag,
+                'media_type' => 'all',
+                'date_posted' => 'last-month',
+                'region' => 'BR',
+                'language' => 'pt',
+            ];
+            if ($cursor) {
+                $query['cursor'] = $cursor;
+            }
+
+            try {
+                $json = $this->scrapeCreatorsGet('/v1/instagram/search/hashtag', $query);
+            } catch (\Throwable) {
+                break;
+            }
+
+            foreach ($this->mapInstagramPosts('', $json) as $post) {
+                if (isset($seen[$post['shortcode']])) {
+                    continue;
+                }
+                $seen[$post['shortcode']] = true;
+                $posts[] = $post;
+            }
+
+            $next = $json['cursor'] ?? null;
+            if (! ($json['has_more'] ?? false) && ! is_scalar($next)) {
+                break;
+            }
+            $cursor = is_scalar($next) && (string) $next !== '' ? (string) $next : (string) ($page + 1);
+            if ((int) $cursor > 11) {
+                break;
+            }
+        }
+
+        return $posts;
+    }
+
+    /**
+     * @param  array<string, mixed>  $json
+     * @return list<array{shortcode: string, url: string, caption: string, likes: int|null, comments: int|null, views: int|null, taken_at: int|null, is_video: bool, owner: string}>
+     */
+    private function mapInstagramPosts(string $handle, array $json): array
+    {
+        $user = data_get($json, 'data.user', data_get($json, 'user', []));
+        if (! is_array($user)) {
+            $user = [];
+        }
+
+        $posts = [];
+        foreach ($this->instagramMediaNodes($user, $json) as $node) {
+            $mapped = $this->mapInstagramPost($handle, $node);
+            if ($mapped !== null) {
+                $posts[] = $mapped;
+            }
+        }
+
+        return $posts;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function instagramProfileJson(string $handle): ?array
+    {
+        $infoQuery = '?username='.rawurlencode($handle);
+        $androidUrl = 'https://i.instagram.com/api/v1/users/web_profile_info/'.$infoQuery;
+        $json = $this->instagramJsonFromInfoUrl($handle, $androidUrl, self::IG_ANDROID_UA, [
+            'Accept' => 'application/json',
+            'X-IG-App-ID' => self::IG_ANDROID_APP_ID,
+        ]);
+        if ($json !== null) {
+            return $json;
+        }
+
+        $infoUrls = [
+            'https://www.instagram.com/api/v1/users/web_profile_info/'.$infoQuery,
+            'https://i.instagram.com/api/v1/users/web_profile_info/'.$infoQuery,
+        ];
+        foreach ($infoUrls as $infoUrl) {
+            $json = $this->instagramJsonFromInfoUrl($handle, $infoUrl);
+            if ($json !== null) {
+                return $json;
+            }
+        }
+
+        $this->primeInstagramGuestSession();
+
+        foreach ($infoUrls as $infoUrl) {
+            $json = $this->instagramJsonFromInfoUrl($handle, $infoUrl);
+            if ($json !== null) {
+                return $json;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, string>  $headers
+     * @return array<string, mixed>|null
+     */
+    private function instagramJsonFromInfoUrl(string $handle, string $infoUrl, ?string $userAgent = null, array $headers = []): ?array
+    {
+        $profileUrl = SocialHandle::publicUrl('instagram', $handle);
+        $csrf = $this->cookieValue('csrftoken') ?? '';
+        $requestHeaders = $headers !== [] ? $headers : [
+            'Accept' => '*/*',
+            'Accept-Language' => 'en-US,en;q=0.9,pt-BR;q=0.8',
+            'X-IG-App-ID' => self::IG_APP_ID,
+            'X-ASBD-ID' => self::IG_ASBD_ID,
+            'X-CSRFToken' => $csrf,
+            'X-Requested-With' => 'XMLHttpRequest',
+            'Referer' => $profileUrl,
+            'Origin' => 'https://www.instagram.com',
+            'Sec-Fetch-Dest' => 'empty',
+            'Sec-Fetch-Mode' => 'cors',
+            'Sec-Fetch-Site' => 'same-origin',
+            'sec-ch-ua' => '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"',
+            'sec-ch-ua-mobile' => '?0',
+            'sec-ch-ua-platform' => '"macOS"',
+        ];
+
+        try {
+            $client = $userAgent !== null ? $this->http($userAgent) : $this->instagramHttp();
+            $response = $client
+                ->withHeaders($requestHeaders)
+                ->get($infoUrl);
+        } catch (\Throwable) {
+            return null;
+        }
+
+        $this->rememberInstagramCookies($response);
+
+        if (! $response->successful()) {
+            return null;
+        }
+
+        $json = $response->json();
+        if (! is_array($json) || ! data_get($json, 'data.user')) {
+            return null;
+        }
+
+        return $json;
+    }
+
+    /**
+     * @param  array<string, mixed>  $node
+     * @return array{shortcode: string, url: string, caption: string, likes: int|null, comments: int|null, views: int|null, taken_at: int|null, is_video: bool, owner: string}|null
+     */
+    private function mapInstagramPost(string $handle, array $node): ?array
+    {
+        $shortcode = '';
+        foreach (['shortcode', 'code'] as $field) {
+            $value = $node[$field] ?? null;
+            if (is_scalar($value) && (string) $value !== '') {
+                $shortcode = (string) $value;
+                break;
+            }
+        }
+        if ($shortcode === '') {
+            return null;
+        }
+
+        $caption = data_get($node, 'edge_media_to_caption.edges.0.node.text')
+            ?? data_get($node, 'caption.text')
+            ?? (is_string($node['caption'] ?? null) ? $node['caption'] : '')
+            ?? '';
+        if (! is_string($caption) || $caption === '') {
+            $caption = is_string($node['accessibility_caption'] ?? null) ? $node['accessibility_caption'] : '';
+        }
+
+        $likes = SocialNumbers::intOrNull(
+            data_get($node, 'edge_liked_by.count')
+                ?? data_get($node, 'edge_media_preview_like.count')
+                ?? $node['like_count']
+                ?? $node['likeCount']
+                ?? null
+        );
+        $comments = SocialNumbers::intOrNull(
+            data_get($node, 'edge_media_to_comment.count')
+                ?? $node['comment_count']
+                ?? $node['commentCount']
+                ?? null
+        );
+        $views = $this->instagramPlayCount($node);
+        $takenAt = SocialNumbers::intOrNull($node['taken_at_timestamp'] ?? null);
+        if ($takenAt === null && is_numeric($node['taken_at'] ?? null)) {
+            $takenAt = (int) $node['taken_at'];
+        }
+        if ($takenAt === null && is_string($node['taken_at'] ?? null) && $node['taken_at'] !== '') {
+            try {
+                $takenAt = \Illuminate\Support\Carbon::parse($node['taken_at'])->timestamp;
+            } catch (\Throwable) {
+                $takenAt = null;
+            }
+        }
+        $isVideo = (bool) ($node['is_video'] ?? false)
+            || (($node['product_type'] ?? '') === 'clips')
+            || (($node['media_type'] ?? null) === 2)
+            || $views !== null;
+        $owner = SocialHandle::instagram((string) (
+            data_get($node, 'owner.username')
+                ?? data_get($node, 'user.username')
+                ?? $handle
+        )) ?: $handle;
+
+        return [
+            'shortcode' => $shortcode,
+            'url' => $isVideo
+                ? 'https://www.instagram.com/reel/'.$shortcode.'/'
+                : 'https://www.instagram.com/p/'.$shortcode.'/',
+            'caption' => $caption,
+            'likes' => $likes,
+            'comments' => $comments,
+            'views' => $views,
+            'taken_at' => $takenAt,
+            'is_video' => $isVideo,
+            'owner' => $owner,
+        ];
+    }
+
     private function scrapeCreatorsKey(): string
     {
         return trim((string) config('services.social.scrape_creators_key'));

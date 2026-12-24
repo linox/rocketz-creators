@@ -59,4 +59,9 @@ class MetricsSyncStatus
 
         return 'metrics-sync:recurring:'.$contractId.':'.($month ?: 'all');
     }
+
+    public static function programKey(int $programId): string
+    {
+        return 'metrics-sync:program:'.$programId;
+    }
 }

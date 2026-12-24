@@ -22,6 +22,8 @@ import type {
   FinancePaymentList,
   CompanyLandingPage,
   CompanyProgram,
+  CreatorProgram,
+  CreatorProgramInvite,
   CompanyLandingSignup,
   CompanyLandingMetrics,
   CalendarEvent,
@@ -126,6 +128,49 @@ export const api = {
   creatorGroups: (query = "") => laravelFetch<List<CreatorGroup> & { program: LevelProgram | null }>(`/creator-groups${query}`),
   updateLevelProgram: (companyId: number, body: LevelProgram) =>
     laravelFetch<{ program: LevelProgram }>(`/companies/${companyId}/level-program`, { method: "PATCH", body: JSON.stringify(body) }),
+  creatorPrograms: (query = "") => laravelFetch<List<CreatorProgram>>(`/creator-programs${query}`),
+  creatorProgram: (id: number) => laravelFetch<Item<CreatorProgram>>(`/creator-programs/${id}`),
+  creatorProgramTemplates: () => laravelFetch<List<{ key: string; name: string }>>("/creator-programs/templates"),
+  createCreatorProgram: (body: unknown) => laravelFetch<Item<CreatorProgram>>("/creator-programs", { method: "POST", body: JSON.stringify(body) }),
+  updateCreatorProgram: (id: number, body: unknown) => laravelFetch<Item<CreatorProgram>>(`/creator-programs/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  publishCreatorProgram: (id: number) => laravelFetch<Item<CreatorProgram>>(`/creator-programs/${id}/publish`, { method: "POST" }),
+  disableCreatorProgram: (id: number) => laravelFetch<Item<CreatorProgram>>(`/creator-programs/${id}/disable`, { method: "POST" }),
+  deleteCreatorProgram: (id: number) => laravelFetch<{ message: string }>(`/creator-programs/${id}`, { method: "DELETE" }),
+  createCreatorProgramLevel: (id: number, body: unknown) => laravelFetch<Item<CreatorProgram>>(`/creator-programs/${id}/levels`, { method: "POST", body: JSON.stringify(body) }),
+  updateCreatorProgramLevel: (id: number, levelId: number, body: unknown) =>
+    laravelFetch<Item<CreatorProgram>>(`/creator-programs/${id}/levels/${levelId}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deleteCreatorProgramLevel: (id: number, levelId: number) =>
+    laravelFetch<Item<CreatorProgram>>(`/creator-programs/${id}/levels/${levelId}`, { method: "DELETE" }),
+  createCreatorProgramCriterion: (id: number, body: unknown) =>
+    laravelFetch<Item<CreatorProgram>>(`/creator-programs/${id}/criteria`, { method: "POST", body: JSON.stringify(body) }),
+  updateCreatorProgramCriterion: (id: number, criterionId: number, body: unknown) =>
+    laravelFetch<Item<CreatorProgram>>(`/creator-programs/${id}/criteria/${criterionId}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deleteCreatorProgramCriterion: (id: number, criterionId: number) =>
+    laravelFetch<Item<CreatorProgram>>(`/creator-programs/${id}/criteria/${criterionId}`, { method: "DELETE" }),
+  addCreatorProgramMember: (id: number, body: unknown) =>
+    laravelFetch<Item<CreatorProgram>>(`/creator-programs/${id}/members`, { method: "POST", body: JSON.stringify(body) }),
+  creatorProgramInvites: () => laravelFetch<List<CreatorProgramInvite>>("/creator-program-invites"),
+  acceptCreatorProgramInvite: (id: number) => laravelFetch<Item<CreatorProgramInvite>>(`/creator-program-invites/${id}/accept`, { method: "POST" }),
+  declineCreatorProgramInvite: (id: number) => laravelFetch<Item<CreatorProgramInvite>>(`/creator-program-invites/${id}/decline`, { method: "POST" }),
+  negotiateCreatorProgramInvite: (programId: number, inviteId: number, body: unknown) =>
+    laravelFetch<Item<CreatorProgram>>(`/creator-programs/${programId}/invites/${inviteId}`, { method: "PATCH", body: JSON.stringify(body) }),
+  removeCreatorProgramMember: (id: number, creatorId: number) =>
+    laravelFetch<Item<CreatorProgram>>(`/creator-programs/${id}/members/${creatorId}`, { method: "DELETE" }),
+  saveCreatorProgramMetrics: (id: number, creatorId: number, body: unknown) =>
+    laravelFetch<Item<CreatorProgram>>(`/creator-programs/${id}/members/${creatorId}/metrics`, { method: "PUT", body: JSON.stringify(body) }),
+  publicCreatorProgram: (slug: string) => laravelFetch<Item<CreatorProgram>>(`/programs/${encodeURIComponent(slug)}`),
+  submitCreatorProgramContent: (id: number, body: { url: string }) =>
+    laravelFetch<Item<CreatorProgram>>(`/creator-programs/${id}/contents`, { method: "POST", body: JSON.stringify(body) }),
+  syncCreatorProgramHashtags: async (id: number) => {
+    const path = `/creator-programs/${id}/hashtag-sync`;
+    const started = await laravelFetch<Item<CreatorProgram> & { sync?: { found?: number; scanned?: number; skipped?: number }; status?: MetricsJobStatus; message?: string }>(path, {
+      method: "POST",
+      body: JSON.stringify({ force: true }),
+    });
+    return waitForQueuedJob(started, () => laravelFetch(`${path}`), undefined, METRICS_SYNC_TIMEOUT_MS);
+  },
+  deleteCreatorProgramContent: (id: number, contentId: number) =>
+    laravelFetch<Item<CreatorProgram>>(`/creator-programs/${id}/contents/${contentId}`, { method: "DELETE" }),
   applyLevelProgram: (companyId: number) =>
     laravelFetch<List<CreatorGroup> & { program: LevelProgram | null; moved: number }>(`/companies/${companyId}/level-program/apply`, { method: "POST" }),
   createCreatorGroup: (body: unknown) => laravelFetch<Item<CreatorGroup>>("/creator-groups", { method: "POST", body: JSON.stringify(body) }),

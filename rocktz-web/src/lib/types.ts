@@ -296,6 +296,173 @@ export type LevelChallenge = {
   end_date: string | null;
 };
 
+export type CreatorProgramCriterion = {
+  id: number;
+  key: string;
+  name: string;
+  description: string | null;
+  source: string;
+  direction: string;
+  target: number;
+  weight: number;
+  unit: string | null;
+  position: number;
+};
+
+export type CreatorProgramLevel = {
+  id: number;
+  position: number;
+  name: string;
+  description: string | null;
+  entry_criterion: string | null;
+  delivery: string | null;
+  perk: string | null;
+  min_score: number;
+  color: string;
+  delivery_mode: "links" | "recurring";
+  recurring_contract_id: number | null;
+  recurring_contract_title?: string | null;
+  monthly_quota: number;
+  hashtags?: string[];
+  members_count: number;
+};
+
+export type CreatorProgramContent = {
+  id: number;
+  creator_id: number | null;
+  artistic_name: string | null;
+  instagram_handle?: string | null;
+  linked?: boolean;
+  in_program?: boolean;
+  can_invite?: boolean;
+  level_id: number | null;
+  url: string;
+  shortcode?: string | null;
+  caption?: string | null;
+  content_type?: string | null;
+  source?: "manual" | "hashtag" | string | null;
+  likes?: number | null;
+  comments?: number | null;
+  views?: number | null;
+  engagement?: number | null;
+  posted_at?: string | null;
+  metrics_synced_at?: string | null;
+  month: string | null;
+  created_at: string | null;
+};
+
+export type CreatorProgramScoreCriterion = CreatorProgramCriterion & {
+  value: number | null;
+  points: number | null;
+  missing: boolean;
+};
+
+export type CreatorProgramRankingRow = {
+  creator_id: number;
+  artistic_name: string | null;
+  photo_url: string | null;
+  level_id: number | null;
+  level_name: string | null;
+  joined_at: string | null;
+  score: number;
+  bonus: number;
+  rank: number;
+  criteria: CreatorProgramScoreCriterion[];
+  months?: CreatorProgramMonth[];
+  consistent?: boolean;
+  ready_for_invite?: boolean;
+  months_analyzed?: number;
+  months_consistent?: number;
+};
+
+export type CreatorProgramMonth = {
+  month: string;
+  score: number | null;
+  has_data: boolean;
+  consistent: boolean;
+};
+
+export type CreatorProgramInvite = {
+  id: number;
+  program_id: number;
+  program_name?: string | null;
+  program_slug?: string | null;
+  company_name?: string | null;
+  creator_id: number;
+  artistic_name: string | null;
+  level_id: number | null;
+  level_name: string | null;
+  kind: string;
+  status: string;
+  note: string | null;
+  created_at: string | null;
+};
+
+export type CreatorProgramLevelMetrics = {
+  level_id: number;
+  name: string;
+  delivery_mode: "links" | "recurring";
+  members_count: number;
+  posts: number;
+  views: number;
+  likes: number;
+  comments: number;
+  engagement: number | null;
+};
+
+export type CreatorProgramMember = {
+  id: number;
+  creator_id: number;
+  artistic_name: string | null;
+  photo_url: string | null;
+  level_id: number | null;
+  level_name: string | null;
+  joined_at: string | null;
+  score: number | null;
+  rank: number | null;
+  bonus: number | null;
+  criteria: CreatorProgramScoreCriterion[];
+  months?: CreatorProgramMonth[];
+  consistent?: boolean;
+  ready_for_invite?: boolean;
+  months_analyzed?: number;
+  months_consistent?: number;
+  next_level_id?: number | null;
+  next_level_name?: string | null;
+};
+
+export type CreatorProgram = {
+  id: number;
+  company_id: number;
+  company?: { id: number; name: string } | null;
+  slug: string;
+  name: string;
+  subtitle: string | null;
+  description: string | null;
+  template: string;
+  status: string;
+  logo_url: string | null;
+  banner_url: string | null;
+  primary_color: string;
+  button_color: string;
+  background_color: string;
+  ignore_missing_metrics: boolean;
+  count_only_active_months: boolean;
+  bonus_enabled: boolean;
+  hashtags?: string[];
+  published_at: string | null;
+  members_count: number;
+  levels: CreatorProgramLevel[];
+  criteria: CreatorProgramCriterion[];
+  members: CreatorProgramMember[];
+  ranking: CreatorProgramRankingRow[];
+  contents?: CreatorProgramContent[];
+  level_metrics?: CreatorProgramLevelMetrics[];
+  invites?: CreatorProgramInvite[];
+  preview?: boolean;
+  viewer?: CreatorProgramRankingRow | null;
+};
+
 export type CreatorCouponCreator = {
   id: number;
   artistic_name: string | null;

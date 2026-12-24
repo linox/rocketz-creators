@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\CouponEarningController;
 use App\Http\Controllers\Api\CreatorController;
 use App\Http\Controllers\Api\CreatorCouponController;
 use App\Http\Controllers\Api\CreatorGroupController;
+use App\Http\Controllers\Api\CreatorProgramController;
 use App\Http\Controllers\Api\CreatorStorefrontController;
 use App\Http\Controllers\Api\CreatorVideoController;
 use App\Http\Controllers\Api\DashboardController;
@@ -41,6 +42,7 @@ Route::post('webhooks/resend', ResendWebhookController::class);
 Route::get('mail/unsubscribe/{user}', MailUnsubscribeController::class)->name('mail.unsubscribe')->middleware('signed');
 
 Route::get('landings/{slug}/program', [CompanyLandingController::class, 'program'])->middleware('throttle:public-read');
+Route::get('programs/{slug}', [CreatorProgramController::class, 'showPublic'])->middleware('throttle:public-read');
 Route::get('landings/{slug}', [CompanyLandingController::class, 'showPublic'])->middleware('throttle:public-read');
 Route::post('landings/{slug}/events', [CompanyLandingController::class, 'track'])->middleware('throttle:60,1');
 Route::get('storefronts/{storefront}', [CreatorStorefrontController::class, 'showPublic'])->where('storefront', '[A-Za-z0-9\-]+')->middleware('throttle:public-read');
@@ -89,6 +91,15 @@ Route::middleware(['auth:sanctum', 'actor', 'activity', ThrottleApiTraffic::clas
     Route::post('device-tokens', [DeviceTokenController::class, 'store']);
     Route::delete('device-tokens', [DeviceTokenController::class, 'destroy']);
     Route::post('landings/{slug}/claim', [CompanyLandingController::class, 'claim']);
+
+    Route::get('creator-programs/templates', [CreatorProgramController::class, 'templates']);
+    Route::get('creator-program-invites', [CreatorProgramController::class, 'myInvites']);
+    Route::post('creator-program-invites/{invite}/accept', [CreatorProgramController::class, 'acceptInvite']);
+    Route::post('creator-program-invites/{invite}/decline', [CreatorProgramController::class, 'declineInvite']);
+    Route::get('creator-programs', [CreatorProgramController::class, 'index']);
+    Route::get('creator-programs/{creatorProgram}', [CreatorProgramController::class, 'show']);
+    Route::post('creator-programs/{creatorProgram}/contents', [CreatorProgramController::class, 'storeContent']);
+    Route::delete('creator-programs/{creatorProgram}/contents/{content}', [CreatorProgramController::class, 'destroyContent']);
 
     Route::get('creators', [CreatorController::class, 'index']);
     Route::post('creators/follower-sync', [CreatorController::class, 'refreshFollowers'])->middleware('throttle:30,1');
@@ -192,6 +203,24 @@ Route::middleware(['auth:sanctum', 'actor', 'activity', ThrottleApiTraffic::clas
         Route::delete('coupons/{creatorCoupon}', [CreatorCouponController::class, 'destroy']);
         Route::post('coupons/{creatorCoupon}/change-request/approve', [CreatorCouponController::class, 'approveChange']);
         Route::post('coupons/{creatorCoupon}/change-request/reject', [CreatorCouponController::class, 'rejectChange']);
+        Route::post('creator-programs', [CreatorProgramController::class, 'store']);
+        Route::patch('creator-programs/{creatorProgram}', [CreatorProgramController::class, 'update']);
+        Route::delete('creator-programs/{creatorProgram}', [CreatorProgramController::class, 'destroy']);
+        Route::post('creator-programs/{creatorProgram}/publish', [CreatorProgramController::class, 'publish']);
+        Route::post('creator-programs/{creatorProgram}/disable', [CreatorProgramController::class, 'disable']);
+        Route::post('creator-programs/{creatorProgram}/levels', [CreatorProgramController::class, 'storeLevel']);
+        Route::patch('creator-programs/{creatorProgram}/levels/{level}', [CreatorProgramController::class, 'updateLevel']);
+        Route::delete('creator-programs/{creatorProgram}/levels/{level}', [CreatorProgramController::class, 'destroyLevel']);
+        Route::post('creator-programs/{creatorProgram}/criteria', [CreatorProgramController::class, 'storeCriterion']);
+        Route::patch('creator-programs/{creatorProgram}/criteria/{criterion}', [CreatorProgramController::class, 'updateCriterion']);
+        Route::delete('creator-programs/{creatorProgram}/criteria/{criterion}', [CreatorProgramController::class, 'destroyCriterion']);
+        Route::post('creator-programs/{creatorProgram}/members', [CreatorProgramController::class, 'storeMember']);
+        Route::patch('creator-programs/{creatorProgram}/invites/{invite}', [CreatorProgramController::class, 'negotiateInvite']);
+        Route::patch('creator-programs/{creatorProgram}/members/{creator}', [CreatorProgramController::class, 'updateMember']);
+        Route::delete('creator-programs/{creatorProgram}/members/{creator}', [CreatorProgramController::class, 'destroyMember']);
+        Route::put('creator-programs/{creatorProgram}/members/{creator}/metrics', [CreatorProgramController::class, 'saveMetrics']);
+        Route::post('creator-programs/{creatorProgram}/hashtag-sync', [CreatorProgramController::class, 'syncHashtags'])->middleware('throttle:metrics-sync');
+        Route::get('creator-programs/{creatorProgram}/hashtag-sync', [CreatorProgramController::class, 'hashtagSyncStatus'])->middleware('throttle:metrics-sync-status');
         Route::get('creator-groups', [CreatorGroupController::class, 'index']);
         Route::post('creator-groups', [CreatorGroupController::class, 'store']);
         Route::patch('creator-groups/{creatorGroup}', [CreatorGroupController::class, 'update']);

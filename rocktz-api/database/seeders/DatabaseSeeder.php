@@ -16,6 +16,7 @@ class DatabaseSeeder extends Seeder
             AdminSeeder::class,
             CreatorSeeder::class,
             CompanySeeder::class,
+            CreatorProgramSeeder::class,
             CampaignSeeder::class,
             RecurringSeeder::class,
             NotificationSeeder::class,

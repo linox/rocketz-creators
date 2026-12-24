@@ -148,6 +148,11 @@ class Company extends Model
         return $this->hasMany(CreatorGroup::class);
     }
 
+    public function creatorPrograms(): HasMany
+    {
+        return $this->hasMany(CreatorProgram::class);
+    }
+
     public function campaigns(): HasMany
     {
         return $this->hasMany(Campaign::class);

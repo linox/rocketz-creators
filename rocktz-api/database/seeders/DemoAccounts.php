@@ -20,6 +20,8 @@ final class DemoAccounts
 
     public const COMPANY_LUMEN = 'pending.empresa@rocketz.test';
 
+    public const COMPANY_CRICUT = 'cricut@rocketz.test';
+
     /**
      * @return list<array{role: string, email: string}>
      */
@@ -33,6 +35,7 @@ final class DemoAccounts
             ['role' => 'criador rejected', 'email' => self::CREATOR_DIEGO],
             ['role' => 'empresa active', 'email' => self::COMPANY_AURORA],
             ['role' => 'empresa pending', 'email' => self::COMPANY_LUMEN],
+            ['role' => 'empresa cricut', 'email' => self::COMPANY_CRICUT],
         ];
     }
 }

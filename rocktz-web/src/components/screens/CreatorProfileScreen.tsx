@@ -77,6 +77,7 @@ import { CategoryTagsField } from "@/components/CategoryTagsField";
 import { CreatorLandingOriginCard } from "@/components/CreatorLandingOriginCard";
 import { CreatorPortfolioPanel } from "@/components/CreatorPortfolioPanel";
 import { CreatorStorefrontPanel } from "@/components/CreatorStorefrontPanel";
+import { CreatorProgramMembershipCards } from "@/components/CreatorProgramMembershipCards";
 import { StorefrontMetricsPanel } from "@/components/screens/StorefrontMetricsScreen";
 import { DeliveryUploadProgress } from "@/components/DeliveryUploadProgress";
 import { ProfilePhotoPicker } from "@/components/ProfilePhotoPicker";
@@ -113,7 +114,7 @@ import { MoneyInput } from "@/components/MoneyInput";
 import { CountrySelect, CurrencySelect, RegionSelect } from "@/components/GeoSelectFields";
 import { usePrivacy } from "@/lib/privacy";
 import { numericIdFromBrowser } from "@/lib/route-id";
-import type { Campaign, CampaignCreator, CampaignDemand, Creator, PlanningItem, RecurringContract } from "@/lib/types";
+import type { Campaign, CampaignCreator, CampaignDemand, Creator, CreatorProgram, PlanningItem, RecurringContract } from "@/lib/types";
 import { useAuth } from "@/lib/use-auth";
 import { HIDDEN_CREATOR_VALUE, userCanModerateCreator, userCanRestoreCreator, userHasPermission, userHidesCreatorValues } from "@/lib/auth";
 
@@ -850,6 +851,7 @@ function ProfileInner() {
   const [recurringReady, setRecurringReady] = useState(false);
   const [myCampaignItems, setMyCampaignItems] = useState<Campaign[]>([]);
   const [loadingCampaigns, setLoadingCampaigns] = useState(false);
+  const [memberPrograms, setMemberPrograms] = useState<CreatorProgram[]>([]);
   const [campaignSubTab, setCampaignSubTab] = useState<"active" | "finished" | "applications">("active");
   const [earningsFilter, setEarningsFilter] = useState<"all" | EarningsKind>("all");
   const [expandedSubmissionId, setExpandedSubmissionId] = useState<number | null>(null);
@@ -1115,6 +1117,24 @@ function ProfileInner() {
     }
     setRecurringReady(true);
   }, [isAdmin, isCreatorSelf]);
+
+  useEffect(() => {
+    if (!isCreatorSelf) {
+      setMemberPrograms([]);
+      return;
+    }
+    let cancelled = false;
+    api.creatorPrograms()
+      .then((res) => {
+        if (!cancelled) setMemberPrograms(res.data);
+      })
+      .catch(() => {
+        if (!cancelled) setMemberPrograms([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isCreatorSelf]);
 
   useEffect(() => {
     if (!recurringReady || !creator || agencyView) return;
@@ -2742,6 +2762,8 @@ function ProfileInner() {
                 <h2 className="mt-3 text-2xl font-bold">{tp("helloCreator", { name: creator.artistic_name || creator.full_name })}</h2>
                 <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-300">{tp("panelHint")}</p>
               </div>
+
+              {isCreatorSelf && creator ? <CreatorProgramMembershipCards programs={memberPrograms} creatorId={creator.id} /> : null}
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 <button type="button" onClick={() => goTab("shipping")} className="flex items-center gap-3 rounded-[16px] border border-amber-200 bg-white p-4 text-left shadow-sm hover:border-amber-300">
