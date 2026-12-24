@@ -433,6 +433,92 @@ export type CreatorProgramLevelMetrics = {
   engagement: number | null;
 };
 
+export type CreatorProgramMetricTotals = {
+  posts: number;
+  views: number;
+  likes: number;
+  comments: number;
+  engagement: number | null;
+};
+
+export type CreatorProgramDashboardHashtag = CreatorProgramMetricTotals & {
+  tag: string;
+};
+
+export type CreatorProgramDashboardPost = {
+  id: number;
+  url: string;
+  caption: string | null;
+  instagram_handle: string | null;
+  artistic_name: string | null;
+  level_id: number | null;
+  in_program: boolean;
+  views: number;
+  likes: number;
+  comments: number;
+  month: string | null;
+};
+
+export type CreatorProgramDashboardMemberDelivery = {
+  creator_id: number;
+  artistic_name: string | null;
+  delivered: number;
+  quota: number;
+  posts: number;
+};
+
+export type CreatorProgramDashboardRecurring = {
+  planned: number;
+  in_production: number;
+  review: number;
+  approved: number;
+  published: number;
+  rejected: number;
+  posts: number;
+  views: number;
+  likes: number;
+  comments: number;
+};
+
+export type CreatorProgramDashboardLevelDelivery = CreatorProgramMetricTotals & {
+  level_id: number;
+  name: string;
+  delivery_mode: "links" | "recurring";
+  quota: number;
+  members_count: number;
+  delivered: number;
+  expected: number;
+  missing: number;
+  recurring: CreatorProgramDashboardRecurring | null;
+  members: CreatorProgramDashboardMemberDelivery[];
+  hashtags: string[];
+};
+
+export type CreatorProgramDashboard = {
+  month: string;
+  hashtag: CreatorProgramMetricTotals & {
+    linked_posts: number;
+    analysis_posts: number;
+    by_hashtag: CreatorProgramDashboardHashtag[];
+    top_posts: CreatorProgramDashboardPost[];
+  };
+  delivery: {
+    month: string;
+    quota_expected: number;
+    quota_delivered: number;
+    quota_missing: number;
+    recurring_planned: number;
+    recurring_published: number;
+    recurring_views: number;
+    recurring_likes: number;
+    recurring_comments: number;
+    levels: CreatorProgramDashboardLevelDelivery[];
+  };
+  totals: CreatorProgramMetricTotals & {
+    analysis_posts: number;
+  };
+};
+
 export type CreatorProgramMember = {
   id: number;
   creator_id: number;
@@ -487,6 +573,7 @@ export type CreatorProgram = {
   ranking: CreatorProgramRankingRow[];
   contents?: CreatorProgramContent[];
   level_metrics?: CreatorProgramLevelMetrics[];
+  dashboard?: CreatorProgramDashboard;
   invites?: CreatorProgramInvite[];
   applications?: CreatorProgramApplication[];
   preview?: boolean;

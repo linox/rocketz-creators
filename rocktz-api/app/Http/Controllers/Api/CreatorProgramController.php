@@ -550,7 +550,7 @@ class CreatorProgramController extends Controller
         }
         if (! is_array($rows) || $creatorId < 1) {
             $payload['contents'] = [];
-            unset($payload['level_metrics'], $payload['applications']);
+            unset($payload['level_metrics'], $payload['dashboard'], $payload['applications']);
 
             return $payload;
         }
@@ -559,7 +559,7 @@ class CreatorProgramController extends Controller
             $rows,
             fn ($row) => is_array($row) && (int) ($row['creator_id'] ?? 0) === $creatorId,
         ));
-        unset($payload['level_metrics'], $payload['applications']);
+        unset($payload['level_metrics'], $payload['dashboard'], $payload['applications']);
 
         return $payload;
     }

@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { UserAvatar } from "@/components/UserAvatar";
+import { programDashboard } from "@/lib/creator-program-dashboard";
 import { programLevelById, programLevelColor } from "@/lib/creator-program-level";
 import { creatorProgramLandingPath, creatorProgramPath } from "@/lib/landing-origin";
 import type { CreatorProgram } from "@/lib/types";
@@ -74,74 +75,220 @@ function Shortcut({
   );
 }
 
+function Progress({ value, total }: { value: number; total: number }) {
+  const pct = total > 0 ? Math.min(100, Math.round((value / total) * 100)) : 0;
+  return (
+    <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+      <div className="h-full rounded-full bg-brand-primary" style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
+
 export function CreatorProgramAdminDashboard({
   program,
   isAdmin,
+  syncing,
   onOpenPeople,
   onOpenMetrics,
   onOpenSetup,
+  onSyncHashtags,
 }: {
   program: CreatorProgram;
   isAdmin: boolean;
+  syncing?: boolean;
   onOpenPeople: () => void;
   onOpenMetrics: () => void;
   onOpenSetup: (step: SetupStep) => void;
+  onSyncHashtags?: () => void;
 }) {
   const { t } = useTranslation("app");
+  const dash = programDashboard(program);
   const pendingInvites = (program.invites ?? []).filter((invite) => invite.status === "pending" || invite.status === "negotiating");
   const pendingApplications = (program.applications ?? []).filter((row) => row.status === "pending");
   const consistentCount = program.members.filter((member) => member.consistent).length;
   const readyCount = program.members.filter((member) => member.ready_for_invite && member.next_level_id).length;
-  const metrics = program.level_metrics ?? [];
-  const totals = metrics.reduce(
-    (acc, row) => ({
-      posts: acc.posts + row.posts,
-      views: acc.views + row.views,
-      likes: acc.likes + row.likes,
-      comments: acc.comments + row.comments,
-    }),
-    { posts: 0, views: 0, likes: 0, comments: 0 },
-  );
-  const memberIds = new Set(program.members.map((row) => row.creator_id));
-  const unlinkedCount = (program.contents ?? []).filter((row) => !row.creator_id || !memberIds.has(row.creator_id)).length;
-  const challenges = program.levels.flatMap((level) => [
-    ...(level.challenges ?? []),
-    ...(level.categories ?? []).flatMap((category) => category.challenges ?? []),
-  ]);
   const ranking = [...program.ranking].sort((a, b) => a.rank - b.rank).slice(0, 8);
   const landingLive = program.landing_status === "published";
+  const monthLabel = dash.month;
 
   return (
     <div className="flex flex-col gap-6">
       <section>
-        <h2 className="text-lg font-black text-slate-950">{t("creatorPrograms.adminDash.title")}</h2>
-        <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.adminDash.hint")}</p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-black text-slate-950">{t("creatorPrograms.adminDash.title")}</h2>
+            <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.adminDash.hint")}</p>
+          </div>
+          {onSyncHashtags ? (
+            <button
+              type="button"
+              disabled={syncing}
+              onClick={onSyncHashtags}
+              className="h-11 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white disabled:opacity-60"
+            >
+              {t("creatorPrograms.syncHashtags")}
+            </button>
+          ) : null}
+        </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <Kpi label={t("creatorPrograms.adminDash.posts")} value={dash.totals.posts} hint={t("creatorPrograms.adminDash.hashtagPostsHint", { count: dash.hashtag.posts })} />
+          <Kpi label={t("creatorPrograms.adminDash.views")} value={dash.totals.views} hint={t("creatorPrograms.levelMetricsSummary", dash.totals)} />
+          <Kpi label={t("creatorPrograms.adminDash.likes")} value={dash.totals.likes} />
+          <Kpi label={t("creatorPrograms.adminDash.comments")} value={dash.totals.comments} hint={dash.totals.engagement != null ? t("creatorPrograms.adminDash.engagementValue", { value: dash.totals.engagement }) : undefined} />
+        </div>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Kpi label={t("creatorPrograms.adminDash.participants")} value={program.members.length} hint={t("creatorPrograms.levelsCount", { count: program.levels.length })} />
-          <Kpi label={t("creatorPrograms.adminDash.openInvites")} value={pendingInvites.length} hint={t("creatorPrograms.adminDash.applicationsCount", { count: pendingApplications.length })} />
-          <Kpi label={t("creatorPrograms.adminDash.consistent")} value={consistentCount} hint={t("creatorPrograms.adminDash.readyInviteCount", { count: readyCount })} />
-          <Kpi label={t("creatorPrograms.adminDash.posts")} value={totals.posts} hint={t("creatorPrograms.levelMetricsSummary", totals)} />
+          <Kpi
+            label={t("creatorPrograms.adminDash.deliveryMonth")}
+            value={`${dash.delivery.quota_delivered}/${dash.delivery.quota_expected || 0}`}
+            hint={t("creatorPrograms.adminDash.deliveryMonthHint", { month: monthLabel, missing: dash.delivery.quota_missing })}
+          />
+          <Kpi
+            label={t("creatorPrograms.adminDash.recurringMonth")}
+            value={`${dash.delivery.recurring_published}/${dash.delivery.recurring_planned || 0}`}
+            hint={t("creatorPrograms.adminDash.recurringMonthHint", { views: dash.delivery.recurring_views, likes: dash.delivery.recurring_likes })}
+          />
+          <Kpi label={t("creatorPrograms.adminDash.unlinked")} value={dash.totals.analysis_posts} hint={t("creatorPrograms.adminDash.analysisHint", { count: dash.hashtag.analysis_posts })} />
         </div>
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-black text-slate-950">{t("creatorPrograms.adminDash.shortcutsTitle")}</h2>
-        <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.adminDash.shortcutsHint")}</p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-black text-slate-950">{t("creatorPrograms.adminDash.deliveryTitle")}</h2>
+            <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.adminDash.deliveryHint", { month: monthLabel })}</p>
+          </div>
+          <button type="button" onClick={() => onOpenSetup("delivery")} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700">
+            {t("creatorPrograms.adminDash.editDelivery")}
+          </button>
+        </div>
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          {dash.delivery.levels.map((level) => {
+            const color = programLevelColor(program.levels.find((row) => row.id === level.level_id));
+            const recurring = level.recurring;
+            return (
+              <article key={level.level_id} className="rounded-2xl border p-4" style={{ borderColor: `${color}55` }}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-black text-slate-950">{level.name}</p>
+                  <span className="rounded-full px-2 py-1 text-[11px] font-bold text-white" style={{ backgroundColor: color }}>
+                    {level.delivery_mode === "recurring" ? t("creatorPrograms.deliveryModes.recurring") : t("creatorPrograms.deliveryModes.links")}
+                  </span>
+                </div>
+                {level.delivery_mode === "recurring" ? (
+                  <>
+                    <p className="mt-2 text-xs font-bold text-slate-600">
+                      {t("creatorPrograms.adminDash.recurringProgress", { published: recurring?.published ?? 0, planned: recurring?.planned ?? 0 })}
+                    </p>
+                    <Progress value={recurring?.published ?? 0} total={recurring?.planned ?? 0} />
+                    <p className="mt-2 text-xs text-slate-500">
+                      {t("creatorPrograms.adminDash.recurringStatus", {
+                        production: recurring?.in_production ?? 0,
+                        review: recurring?.review ?? 0,
+                        approved: recurring?.approved ?? 0,
+                      })}
+                    </p>
+                    <p className="mt-1 text-xs font-bold text-slate-600">
+                      {t("creatorPrograms.levelMetricsSummary", {
+                        posts: recurring?.posts ?? 0,
+                        views: recurring?.views ?? 0,
+                        likes: recurring?.likes ?? 0,
+                        comments: recurring?.comments ?? 0,
+                      })}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="mt-2 text-xs font-bold text-slate-600">
+                      {level.expected > 0
+                        ? t("creatorPrograms.adminDash.quotaProgress", { delivered: level.delivered, expected: level.expected })
+                        : t("creatorPrograms.quotaOpen", { sent: level.delivered })}
+                    </p>
+                    {level.expected > 0 ? <Progress value={level.delivered} total={level.expected} /> : null}
+                    <p className="mt-2 text-xs font-bold text-slate-600">{t("creatorPrograms.levelMetricsSummary", level)}</p>
+                  </>
+                )}
+                {level.members.length === 0 ? (
+                  <p className="mt-3 text-xs text-slate-500">{t("creatorPrograms.levelRosterEmpty")}</p>
+                ) : (
+                  <ul className="mt-3 flex flex-col gap-2">
+                    {level.members.map((member) => (
+                      <li key={member.creator_id} className="rounded-xl bg-slate-50 px-3 py-2">
+                        <p className="text-xs font-black text-slate-900">@{member.artistic_name}</p>
+                        <p className="text-[11px] text-slate-500">
+                          {member.quota > 0
+                            ? t("creatorPrograms.quotaProgress", { sent: member.delivered, quota: member.quota })
+                            : t("creatorPrograms.quotaOpen", { sent: member.delivered })}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-black text-slate-950">{t("creatorPrograms.adminDash.hashtagTitle")}</h2>
+            <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.adminDash.hashtagHint")}</p>
+          </div>
+          <button type="button" onClick={onOpenMetrics} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700">
+            {t("creatorPrograms.adminDash.seeAllMetrics")}
+          </button>
+        </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Shortcut icon={<Palette size={16} />} title={t("creatorPrograms.adminDash.editVisual")} hint={t("creatorPrograms.adminDash.editVisualHint")} onClick={() => onOpenSetup("visual")} />
-          <Shortcut icon={<Layers size={16} />} title={t("creatorPrograms.adminDash.editLevels")} hint={t("creatorPrograms.adminDash.editLevelsHint")} onClick={() => onOpenSetup("levels")} />
-          <Shortcut icon={<Truck size={16} />} title={t("creatorPrograms.adminDash.editDelivery")} hint={t("creatorPrograms.adminDash.editDeliveryHint")} onClick={() => onOpenSetup("delivery")} />
-          {isAdmin ? (
-            <Shortcut icon={<Globe size={16} />} title={t("creatorPrograms.adminDash.editLanding")} hint={t("creatorPrograms.adminDash.editLandingHint")} onClick={() => onOpenSetup("landing")} />
-          ) : landingLive ? (
-            <Shortcut icon={<Globe size={16} />} title={t("creatorPrograms.adminDash.viewLanding")} hint={t("creatorPrograms.adminDash.viewLandingHint")} href={creatorProgramLandingPath(program.slug)} />
-          ) : null}
-          <Shortcut icon={<Users size={16} />} title={t("creatorPrograms.adminDash.editPeople")} hint={t("creatorPrograms.adminDash.editPeopleHint")} onClick={onOpenPeople} />
-          <Shortcut icon={<BarChart3 size={16} />} title={t("creatorPrograms.adminDash.editMetrics")} hint={t("creatorPrograms.adminDash.editMetricsHint")} onClick={onOpenMetrics} />
-          <Shortcut icon={<Trophy size={16} />} title={t("creatorPrograms.adminDash.openCreatorBoard")} hint={t("creatorPrograms.adminDash.openCreatorBoardHint")} href={creatorProgramPath(program.slug)} />
-          {isAdmin && landingLive ? (
-            <Shortcut icon={<Pencil size={16} />} title={t("creatorPrograms.openLanding")} hint={t("creatorPrograms.adminDash.viewLandingHint")} href={creatorProgramLandingPath(program.slug)} />
-          ) : null}
+          <Kpi label={t("creatorPrograms.adminDash.hashtagPosts")} value={dash.hashtag.posts} hint={t("creatorPrograms.adminDash.linkedPosts", { count: dash.hashtag.linked_posts })} />
+          <Kpi label={t("creatorPrograms.adminDash.views")} value={dash.hashtag.views} />
+          <Kpi label={t("creatorPrograms.adminDash.likes")} value={dash.hashtag.likes} />
+          <Kpi label={t("creatorPrograms.adminDash.comments")} value={dash.hashtag.comments} />
+        </div>
+        {dash.hashtag.by_hashtag.length > 0 ? (
+          <div className="mt-4 grid gap-3 md:grid-cols-2">
+            {dash.hashtag.by_hashtag.map((row) => (
+              <article key={row.tag} className="rounded-2xl border border-slate-200 p-4">
+                <p className="inline-flex items-center gap-1 text-sm font-black text-slate-950">
+                  <Hash size={14} /> #{row.tag}
+                </p>
+                <p className="mt-2 text-xs font-bold text-slate-600">{t("creatorPrograms.levelMetricsSummary", row)}</p>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-4 text-sm text-slate-500">{t("creatorPrograms.adminDash.noHashtags")}</p>
+        )}
+        <div className="mt-5">
+          <h3 className="text-sm font-black text-slate-950">{t("creatorPrograms.adminDash.topPosts")}</h3>
+          {dash.hashtag.top_posts.length === 0 ? (
+            <p className="mt-2 text-sm text-slate-500">{t("creatorPrograms.adminDash.noHashtagPosts")}</p>
+          ) : (
+            <ul className="mt-3 flex flex-col gap-2">
+              {dash.hashtag.top_posts.map((post) => {
+                const level = program.levels.find((row) => row.id === post.level_id);
+                const handle = post.artistic_name || post.instagram_handle || t("creatorPrograms.adminDash.unknownCreator");
+                return (
+                  <li key={post.id} className="rounded-xl bg-slate-50 px-3 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-black text-slate-900">@{handle}</p>
+                      <p className="text-[11px] font-bold text-slate-500">
+                        {level?.name || t("creatorPrograms.noLevel")}
+                        {" · "}
+                        {post.in_program ? t("creatorPrograms.adminDash.inProgram") : t("creatorPrograms.adminDash.forAnalysis")}
+                      </p>
+                    </div>
+                    <p className="mt-1 text-xs font-bold text-slate-600">
+                      {t("creatorPrograms.contentMetrics", { views: post.views, likes: post.likes, comments: post.comments })}
+                    </p>
+                    <a href={post.url} target="_blank" rel="noreferrer" className="mt-1 inline-flex text-xs font-semibold text-brand-primary">
+                      {post.url}
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
       </section>
 
@@ -251,96 +398,29 @@ export function CreatorProgramAdminDashboard({
                 ))}
               </ul>
             )}
+            <p className="mt-3 text-xs font-bold text-slate-500">{t("creatorPrograms.adminDash.consistentHint", { count: consistentCount })}</p>
           </section>
         </div>
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-black text-slate-950">{t("creatorPrograms.adminDash.metricsTitle")}</h2>
-            <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.adminDash.metricsHint")}</p>
-          </div>
-          <button type="button" onClick={onOpenMetrics} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700">
-            {t("creatorPrograms.adminDash.seeAllMetrics")}
-          </button>
-        </div>
+        <h2 className="text-lg font-black text-slate-950">{t("creatorPrograms.adminDash.shortcutsTitle")}</h2>
+        <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.adminDash.shortcutsHint")}</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Kpi label={t("creatorPrograms.adminDash.views")} value={totals.views} />
-          <Kpi label={t("creatorPrograms.adminDash.likes")} value={totals.likes} />
-          <Kpi label={t("creatorPrograms.adminDash.comments")} value={totals.comments} />
-          <Kpi label={t("creatorPrograms.adminDash.unlinked")} value={unlinkedCount} hint={t("creatorPrograms.adminDash.challengesCount", { count: challenges.length })} />
-        </div>
-        <div className="mt-4 grid gap-3 md:grid-cols-2">
-          {program.levels.map((level) => {
-            const color = programLevelColor(level);
-            const summary = metrics.find((row) => row.level_id === level.id);
-            return (
-              <article key={level.id} className="rounded-2xl border p-4" style={{ borderColor: `${color}55` }}>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-black text-slate-950">{level.name}</p>
-                  <span className="rounded-full px-2 py-1 text-[11px] font-bold text-white" style={{ backgroundColor: color }}>
-                    {level.delivery_mode === "recurring" ? t("creatorPrograms.deliveryModes.recurring") : t("creatorPrograms.deliveryModes.links")}
-                  </span>
-                </div>
-                <p className="mt-2 text-xs font-bold text-slate-600">
-                  {t("creatorPrograms.levelMetricsSummary", {
-                    posts: summary?.posts ?? 0,
-                    views: summary?.views ?? 0,
-                    likes: summary?.likes ?? 0,
-                    comments: summary?.comments ?? 0,
-                  })}
-                </p>
-                {(level.hashtags ?? []).length > 0 ? (
-                  <p className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
-                    <Hash size={12} /> {(level.hashtags ?? []).map((tag) => `#${tag}`).join(" ")}
-                  </p>
-                ) : null}
-              </article>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-black text-slate-950">{t("creatorPrograms.adminDash.levelsTitle")}</h2>
-            <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.adminDash.levelsHint")}</p>
-          </div>
-          <button type="button" onClick={() => onOpenSetup("levels")} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white">
-            {t("creatorPrograms.adminDash.editLevels")}
-          </button>
-        </div>
-        <div className="mt-4 grid gap-3 md:grid-cols-2">
-          {program.levels.map((level) => {
-            const color = programLevelColor(level);
-            const categoryCount = (level.categories ?? []).length;
-            const challengeCount = (level.challenges ?? []).length + (level.categories ?? []).reduce((total, category) => total + (category.challenges ?? []).length, 0);
-            return (
-              <article key={level.id} className="rounded-2xl border p-4" style={{ borderColor: `${color}55` }}>
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[11px] font-bold tracking-wider uppercase" style={{ color }}>{t("creatorPrograms.level", { position: level.position })}</p>
-                    <h3 className="mt-1 text-base font-black text-slate-950">{level.name}</h3>
-                  </div>
-                  <button type="button" onClick={() => onOpenSetup("levels")} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700">
-                    {t("creatorPrograms.adminDash.editLevel")}
-                  </button>
-                </div>
-                <p className="mt-2 text-xs font-bold text-slate-600">
-                  {t("creatorPrograms.membersCount", { count: level.members_count })}
-                  {" · "}
-                  {t("creatorPrograms.criteriaCount", { count: level.criteria?.length ?? 0 })}
-                  {" · "}
-                  {t("creatorPrograms.adminDash.categoriesCount", { count: categoryCount })}
-                  {" · "}
-                  {t("creatorPrograms.adminDash.challengesCount", { count: challengeCount })}
-                </p>
-                {level.delivery ? <p className="mt-2 text-xs text-slate-500">{t("creatorPrograms.delivery")}: {level.delivery}</p> : null}
-              </article>
-            );
-          })}
+          <Shortcut icon={<Palette size={16} />} title={t("creatorPrograms.adminDash.editVisual")} hint={t("creatorPrograms.adminDash.editVisualHint")} onClick={() => onOpenSetup("visual")} />
+          <Shortcut icon={<Layers size={16} />} title={t("creatorPrograms.adminDash.editLevels")} hint={t("creatorPrograms.adminDash.editLevelsHint")} onClick={() => onOpenSetup("levels")} />
+          <Shortcut icon={<Truck size={16} />} title={t("creatorPrograms.adminDash.editDelivery")} hint={t("creatorPrograms.adminDash.editDeliveryHint")} onClick={() => onOpenSetup("delivery")} />
+          {isAdmin ? (
+            <Shortcut icon={<Globe size={16} />} title={t("creatorPrograms.adminDash.editLanding")} hint={t("creatorPrograms.adminDash.editLandingHint")} onClick={() => onOpenSetup("landing")} />
+          ) : landingLive ? (
+            <Shortcut icon={<Globe size={16} />} title={t("creatorPrograms.adminDash.viewLanding")} hint={t("creatorPrograms.adminDash.viewLandingHint")} href={creatorProgramLandingPath(program.slug)} />
+          ) : null}
+          <Shortcut icon={<Users size={16} />} title={t("creatorPrograms.adminDash.editPeople")} hint={t("creatorPrograms.adminDash.editPeopleHint")} onClick={onOpenPeople} />
+          <Shortcut icon={<BarChart3 size={16} />} title={t("creatorPrograms.adminDash.editMetrics")} hint={t("creatorPrograms.adminDash.editMetricsHint")} onClick={onOpenMetrics} />
+          <Shortcut icon={<Trophy size={16} />} title={t("creatorPrograms.adminDash.openCreatorBoard")} hint={t("creatorPrograms.adminDash.openCreatorBoardHint")} href={creatorProgramPath(program.slug)} />
+          {isAdmin && landingLive ? (
+            <Shortcut icon={<Pencil size={16} />} title={t("creatorPrograms.openLanding")} hint={t("creatorPrograms.adminDash.viewLandingHint")} href={creatorProgramLandingPath(program.slug)} />
+          ) : null}
         </div>
       </section>
     </div>

@@ -799,12 +799,14 @@ function ManageInner() {
         <CreatorProgramAdminDashboard
           program={program}
           isAdmin={isAdmin}
+          syncing={syncing}
           onOpenPeople={() => setManageTab("people")}
           onOpenMetrics={() => setManageTab("metrics")}
           onOpenSetup={(step) => {
             setManageTab("setup");
             setSetupStep(step);
           }}
+          onSyncHashtags={() => void syncHashtags()}
         />
       ) : null}
 

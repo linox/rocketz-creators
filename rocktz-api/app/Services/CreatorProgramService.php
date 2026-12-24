@@ -16,6 +16,7 @@ use App\Models\CreatorProgramCriterion;
 use App\Models\CreatorProgramLevel;
 use App\Models\CreatorProgramLevelCategory;
 use App\Enums\CampaignStatus;
+use App\Enums\ContentPlanningStatus;
 use App\Enums\NotificationType;
 use App\Models\Campaign;
 use App\Models\CreatorProgramContent;
@@ -28,6 +29,7 @@ use App\Models\RecurringContractCreator;
 use App\Support\CreatorProgramTemplates;
 use App\Support\MediaUrl;
 use App\Support\PostLink;
+use App\Support\ProgramHashtags;
 use App\Support\SafeHttpUrl;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -833,6 +835,7 @@ class CreatorProgramService
             }, $ranking),
             'contents' => $program->contents->map(fn (CreatorProgramContent $content) => $this->presentContent($program, $content))->values(),
             'level_metrics' => $this->levelMetrics($program),
+            'dashboard' => $this->dashboard($program),
             'applications' => $program->applications
                 ->sortByDesc('id')
                 ->values()
@@ -920,6 +923,245 @@ class CreatorProgramService
             'month' => $content->reference_month?->format('Y-m'),
             'created_at' => $content->created_at?->toIso8601String(),
         ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function dashboard(CreatorProgram $program): array
+    {
+        $month = now()->format('Y-m');
+        $memberIds = $program->members->pluck('creator_id')->map(fn ($id) => (int) $id)->all();
+        $contents = $program->contents;
+        $hashtagContents = $contents->filter(fn (CreatorProgramContent $content) => ($content->source ?: 'manual') === 'hashtag')->values();
+        $hashtagTotals = $this->contentTotals($hashtagContents);
+        $allTotals = $this->contentTotals($contents);
+        $trackedTags = [];
+        foreach ($program->levels as $level) {
+            foreach ($level->trackingHashtags($program) as $tag) {
+                $trackedTags[$tag] = $tag;
+            }
+        }
+
+        $byHashtag = [];
+        foreach ($trackedTags as $tag) {
+            $rows = $hashtagContents->filter(function (CreatorProgramContent $content) use ($tag) {
+                return in_array($tag, ProgramHashtags::fromCaption($content->caption), true);
+            })->values();
+            $byHashtag[] = [
+                'tag' => $tag,
+                ...$this->contentTotals($rows),
+            ];
+        }
+
+        $topPosts = $hashtagContents
+            ->sortByDesc(fn (CreatorProgramContent $content) => (int) $content->views)
+            ->take(8)
+            ->values()
+            ->map(fn (CreatorProgramContent $content) => [
+                'id' => (int) $content->id,
+                'url' => $content->url,
+                'caption' => $content->caption,
+                'instagram_handle' => $content->instagram_handle ?: $content->creator?->instagramHandle(),
+                'artistic_name' => $content->creator?->artistic_name ?: $content->creator?->full_name,
+                'level_id' => $content->creator_program_level_id ? (int) $content->creator_program_level_id : null,
+                'in_program' => $content->creator_id !== null && in_array((int) $content->creator_id, $memberIds, true),
+                'views' => (int) $content->views,
+                'likes' => (int) $content->likes,
+                'comments' => (int) $content->comments,
+                'month' => $this->contentMonth($content),
+            ])
+            ->all();
+
+        $deliveryLevels = [];
+        $quotaExpected = 0;
+        $quotaDelivered = 0;
+        $recurringPlanned = 0;
+        $recurringPublished = 0;
+        $recurringPosts = 0;
+        $recurringViews = 0;
+        $recurringLikes = 0;
+        $recurringComments = 0;
+
+        foreach ($program->levels as $level) {
+            $members = $program->members->where('creator_program_level_id', $level->id)->values();
+            $levelMemberIds = $members->pluck('creator_id')->map(fn ($id) => (int) $id)->all();
+            $levelContents = $contents->filter(function (CreatorProgramContent $content) use ($level, $levelMemberIds) {
+                return (int) $content->creator_program_level_id === (int) $level->id
+                    && $content->creator_id
+                    && in_array((int) $content->creator_id, $levelMemberIds, true);
+            })->values();
+            $monthContents = $levelContents->filter(fn (CreatorProgramContent $content) => $this->contentMonth($content) === $month)->values();
+            $hashtagLevelContents = $contents->filter(fn (CreatorProgramContent $content) => (int) $content->creator_program_level_id === (int) $level->id)->values();
+
+            $memberRows = [];
+            $levelDelivered = 0;
+            $levelExpected = 0;
+            $recurring = null;
+
+            if ($level->usesRecurring()) {
+                $items = collect();
+                if ($level->recurring_contract_id && $levelMemberIds !== []) {
+                    $items = ContentPlanningItem::query()
+                        ->where('recurring_contract_id', $level->recurring_contract_id)
+                        ->whereIn('creator_id', $levelMemberIds)
+                        ->get();
+                }
+                $monthItems = $items->filter(fn (ContentPlanningItem $item) => $item->demandMonth() === $month)->values();
+                $publishedItems = $monthItems->filter(function (ContentPlanningItem $item) {
+                    $status = $item->status instanceof ContentPlanningStatus ? $item->status : ContentPlanningStatus::tryFrom((string) $item->status);
+
+                    return $status === ContentPlanningStatus::Published;
+                })->values();
+                $metricItems = $items->filter(fn (ContentPlanningItem $item) => is_array($item->metrics))->values();
+                $views = 0;
+                $likes = 0;
+                $comments = 0;
+                foreach ($metricItems as $item) {
+                    $metrics = is_array($item->metrics) ? $item->metrics : [];
+                    $views += (int) ($metrics['views'] ?? 0);
+                    $likes += (int) ($metrics['likes'] ?? 0);
+                    $comments += (int) ($metrics['comments'] ?? 0);
+                }
+                $statusCount = function (ContentPlanningStatus $status) use ($monthItems): int {
+                    return $monthItems->filter(function (ContentPlanningItem $item) use ($status) {
+                        $current = $item->status instanceof ContentPlanningStatus ? $item->status : ContentPlanningStatus::tryFrom((string) $item->status);
+
+                        return $current === $status;
+                    })->count();
+                };
+                $recurring = [
+                    'planned' => $monthItems->count(),
+                    'in_production' => $statusCount(ContentPlanningStatus::InProduction),
+                    'review' => $statusCount(ContentPlanningStatus::Review),
+                    'approved' => $statusCount(ContentPlanningStatus::Approved),
+                    'published' => $publishedItems->count(),
+                    'rejected' => $statusCount(ContentPlanningStatus::Rejected),
+                    'posts' => $metricItems->count(),
+                    'views' => $views,
+                    'likes' => $likes,
+                    'comments' => $comments,
+                ];
+                $levelExpected = $monthItems->count();
+                $levelDelivered = $publishedItems->count();
+                $recurringPlanned += $levelExpected;
+                $recurringPublished += $levelDelivered;
+                $recurringPosts += $metricItems->count();
+                $recurringViews += $views;
+                $recurringLikes += $likes;
+                $recurringComments += $comments;
+
+                foreach ($members as $member) {
+                    $creatorItems = $monthItems->where('creator_id', $member->creator_id);
+                    $creatorPublished = $creatorItems->filter(function (ContentPlanningItem $item) {
+                        $status = $item->status instanceof ContentPlanningStatus ? $item->status : ContentPlanningStatus::tryFrom((string) $item->status);
+
+                        return $status === ContentPlanningStatus::Published;
+                    })->count();
+                    $memberRows[] = [
+                        'creator_id' => (int) $member->creator_id,
+                        'artistic_name' => $member->creator?->artistic_name ?: $member->creator?->full_name,
+                        'delivered' => $creatorPublished,
+                        'quota' => $creatorItems->count(),
+                        'posts' => $creatorItems->count(),
+                    ];
+                }
+            } else {
+                $quota = (int) $level->monthly_quota;
+                foreach ($members as $member) {
+                    $sent = $monthContents->where('creator_id', $member->creator_id)->count();
+                    $memberRows[] = [
+                        'creator_id' => (int) $member->creator_id,
+                        'artistic_name' => $member->creator?->artistic_name ?: $member->creator?->full_name,
+                        'delivered' => $sent,
+                        'quota' => $quota,
+                        'posts' => $levelContents->where('creator_id', $member->creator_id)->count(),
+                    ];
+                    $levelDelivered += $sent;
+                }
+                $levelExpected = $quota > 0 ? $quota * $members->count() : 0;
+                $quotaExpected += $levelExpected;
+                $quotaDelivered += $levelDelivered;
+            }
+
+            $deliveryLevels[] = [
+                'level_id' => (int) $level->id,
+                'name' => $level->name,
+                'delivery_mode' => $level->delivery_mode ?: 'links',
+                'quota' => (int) $level->monthly_quota,
+                'members_count' => $members->count(),
+                'delivered' => $levelDelivered,
+                'expected' => $levelExpected,
+                'missing' => max(0, $levelExpected - $levelDelivered),
+                ...$this->contentTotals($level->usesRecurring() ? collect() : $hashtagLevelContents),
+                'recurring' => $recurring,
+                'members' => $memberRows,
+                'hashtags' => $level->trackingHashtags($program),
+            ];
+        }
+
+        $analysisPosts = $contents->filter(function (CreatorProgramContent $content) use ($memberIds) {
+            return ! $content->creator_id || ! in_array((int) $content->creator_id, $memberIds, true);
+        })->count();
+
+        return [
+            'month' => $month,
+            'hashtag' => [
+                ...$hashtagTotals,
+                'linked_posts' => $hashtagContents->filter(fn (CreatorProgramContent $content) => $content->creator_id && in_array((int) $content->creator_id, $memberIds, true))->count(),
+                'analysis_posts' => $hashtagContents->filter(fn (CreatorProgramContent $content) => ! $content->creator_id || ! in_array((int) $content->creator_id, $memberIds, true))->count(),
+                'by_hashtag' => $byHashtag,
+                'top_posts' => $topPosts,
+            ],
+            'delivery' => [
+                'month' => $month,
+                'quota_expected' => $quotaExpected,
+                'quota_delivered' => $quotaDelivered,
+                'quota_missing' => max(0, $quotaExpected - $quotaDelivered),
+                'recurring_planned' => $recurringPlanned,
+                'recurring_published' => $recurringPublished,
+                'recurring_views' => $recurringViews,
+                'recurring_likes' => $recurringLikes,
+                'recurring_comments' => $recurringComments,
+                'levels' => $deliveryLevels,
+            ],
+            'totals' => [
+                'posts' => $allTotals['posts'] + $recurringPosts,
+                'views' => $allTotals['views'] + $recurringViews,
+                'likes' => $allTotals['likes'] + $recurringLikes,
+                'comments' => $allTotals['comments'] + $recurringComments,
+                'engagement' => ($allTotals['views'] + $recurringViews) > 0
+                    ? round((($allTotals['likes'] + $allTotals['comments'] + $recurringLikes + $recurringComments) / ($allTotals['views'] + $recurringViews)) * 100, 2)
+                    : null,
+                'analysis_posts' => $analysisPosts,
+            ],
+        ];
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, CreatorProgramContent>  $contents
+     * @return array{posts: int, views: int, likes: int, comments: int, engagement: float|null}
+     */
+    private function contentTotals($contents): array
+    {
+        $posts = $contents->count();
+        $views = (int) $contents->sum(fn (CreatorProgramContent $content) => (int) $content->views);
+        $likes = (int) $contents->sum(fn (CreatorProgramContent $content) => (int) $content->likes);
+        $comments = (int) $contents->sum(fn (CreatorProgramContent $content) => (int) $content->comments);
+
+        return [
+            'posts' => $posts,
+            'views' => $views,
+            'likes' => $likes,
+            'comments' => $comments,
+            'engagement' => $views > 0 ? round((($likes + $comments) / $views) * 100, 2) : null,
+        ];
+    }
+
+    private function contentMonth(CreatorProgramContent $content): ?string
+    {
+        return $content->reference_month?->format('Y-m')
+            ?? $content->posted_at?->format('Y-m');
     }
 
     /**

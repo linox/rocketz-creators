@@ -155,12 +155,17 @@ class CreatorProgramHashtagTest extends TestCase
         $expertMetrics = collect($manage['level_metrics'])->firstWhere('level_id', $program['levels'][2]['id']);
         $this->assertSame(1, $expertMetrics['posts']);
         $this->assertSame(2500, $expertMetrics['views']);
+        $this->assertSame(2, $manage['dashboard']['hashtag']['posts']);
+        $this->assertGreaterThanOrEqual(2500, $manage['dashboard']['hashtag']['views']);
+        $this->assertNotEmpty($manage['dashboard']['hashtag']['top_posts']);
+        $this->assertNotEmpty($manage['dashboard']['delivery']['levels']);
 
         $creatorView = $this->asUser($lia->user)
             ->getJson("/api/creator-programs/{$program['id']}")
             ->assertOk()
             ->json('data');
         $this->assertArrayNotHasKey('level_metrics', $creatorView);
+        $this->assertArrayNotHasKey('dashboard', $creatorView);
         $this->assertCount(1, $creatorView['contents']);
         $this->assertSame($lia->id, $creatorView['contents'][0]['creator_id']);
     }
@@ -257,12 +262,14 @@ class CreatorProgramHashtagTest extends TestCase
         $this->assertFalse($creatorCodes->contains('biaTagged'));
         $this->assertFalse($creatorCodes->contains('guestTagged'));
         $this->assertArrayNotHasKey('level_metrics', $creatorView);
+        $this->assertArrayNotHasKey('dashboard', $creatorView);
 
         $this->flushHeaders();
         $this->app['auth']->forgetGuards();
         $public = $this->getJson('/api/programs/'.$program['slug'])->assertOk()->json('data');
         $this->assertSame([], $public['contents']);
         $this->assertArrayNotHasKey('level_metrics', $public);
+        $this->assertArrayNotHasKey('dashboard', $public);
     }
 
     public function test_hashtag_sync_requires_program_hashtags(): void
