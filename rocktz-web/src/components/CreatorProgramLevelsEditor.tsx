@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -52,6 +52,26 @@ function draftFromCategory(category: CreatorProgramLevelCategory): CategoryDraft
     description: category.description || "",
     briefing: category.briefing || "",
   };
+}
+
+function Field({
+  label,
+  hint,
+  className,
+  children,
+}: {
+  label: string;
+  hint: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={`flex flex-col gap-1 ${className ?? ""}`}>
+      <span className="text-xs font-bold text-slate-700">{label}</span>
+      {children}
+      <span className="text-[11px] leading-relaxed font-medium text-slate-500">{hint}</span>
+    </div>
+  );
 }
 
 function draftFromCriterion(criterion: CreatorProgramCriterion): CriterionDraft {
@@ -341,13 +361,27 @@ export function CreatorProgramLevelsEditor({
   }) {
     return (
       <div className="grid gap-3 md:grid-cols-2">
-        <input value={draft.name} onChange={(event) => onChange({ ...draft, name: event.target.value })} placeholder={t("creatorPrograms.criterionNamePh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
-        <input value={draft.unit} onChange={(event) => onChange({ ...draft, unit: event.target.value })} placeholder={t("creatorPrograms.criterionUnitPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
-        <textarea value={draft.description} onChange={(event) => onChange({ ...draft, description: event.target.value })} placeholder={t("creatorPrograms.criterionDescriptionPh")} className="min-h-20 rounded-xl border border-slate-200 px-4 py-3 text-sm md:col-span-2" />
-        <Select2Field theme="light" placeholder={t("creatorPrograms.criterionSourcePh")} value={draft.source} options={sourceOptions} onChange={(source) => onChange({ ...draft, source })} />
-        <Select2Field theme="light" placeholder={t("creatorPrograms.criterionDirectionPh")} value={draft.direction} options={directionOptions} onChange={(direction) => onChange({ ...draft, direction })} />
-        <input type="number" min={0} value={draft.target} onChange={(event) => onChange({ ...draft, target: event.target.value })} placeholder={t("creatorPrograms.criterionTargetPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
-        <input type="number" min={0} max={100} value={draft.weight} onChange={(event) => onChange({ ...draft, weight: event.target.value })} placeholder={t("creatorPrograms.criterionWeightPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+        <Field label={t("creatorPrograms.criterionNamePh")} hint={t("creatorPrograms.criterionNameHint")}>
+          <input value={draft.name} onChange={(event) => onChange({ ...draft, name: event.target.value })} placeholder={t("creatorPrograms.criterionNamePh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+        </Field>
+        <Field label={t("creatorPrograms.criterionUnitPh")} hint={t("creatorPrograms.criterionUnitHint")}>
+          <input value={draft.unit} onChange={(event) => onChange({ ...draft, unit: event.target.value })} placeholder={t("creatorPrograms.criterionUnitPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+        </Field>
+        <Field label={t("creatorPrograms.criterionDescriptionPh")} hint={t("creatorPrograms.criterionDescriptionHint")} className="md:col-span-2">
+          <textarea value={draft.description} onChange={(event) => onChange({ ...draft, description: event.target.value })} placeholder={t("creatorPrograms.criterionDescriptionPh")} className="min-h-20 rounded-xl border border-slate-200 px-4 py-3 text-sm" />
+        </Field>
+        <Field label={t("creatorPrograms.criterionSourcePh")} hint={t("creatorPrograms.criterionSourceHint")}>
+          <Select2Field theme="light" placeholder={t("creatorPrograms.criterionSourcePh")} value={draft.source} options={sourceOptions} onChange={(source) => onChange({ ...draft, source })} />
+        </Field>
+        <Field label={t("creatorPrograms.criterionDirectionPh")} hint={t("creatorPrograms.criterionDirectionHint")}>
+          <Select2Field theme="light" placeholder={t("creatorPrograms.criterionDirectionPh")} value={draft.direction} options={directionOptions} onChange={(direction) => onChange({ ...draft, direction })} />
+        </Field>
+        <Field label={t("creatorPrograms.criterionTargetPh")} hint={t("creatorPrograms.criterionTargetHint")}>
+          <input type="number" min={0} value={draft.target} onChange={(event) => onChange({ ...draft, target: event.target.value })} placeholder={t("creatorPrograms.criterionTargetPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+        </Field>
+        <Field label={t("creatorPrograms.criterionWeightPh")} hint={t("creatorPrograms.criterionWeightHint")}>
+          <input type="number" min={0} max={100} value={draft.weight} onChange={(event) => onChange({ ...draft, weight: event.target.value })} placeholder={t("creatorPrograms.criterionWeightPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+        </Field>
       </div>
     );
   }
@@ -376,12 +410,24 @@ export function CreatorProgramLevelsEditor({
                   <button type="button" className="text-xs font-bold text-rose-700" onClick={() => void removeLevel(level)}>{t("creatorPrograms.removeLevel")}</button>
                 </div>
                 <div className="mt-3 grid gap-3 md:grid-cols-2">
-                  <input value={String(levelValue(level, "name") ?? "")} onChange={(event) => setLevelDrafts((current) => ({ ...current, [level.id]: { ...current[level.id], name: event.target.value } }))} placeholder={t("creatorPrograms.levelNamePh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
-                  <input type="number" min={0} max={120} value={String(levelValue(level, "min_score") ?? 0)} onChange={(event) => setLevelDrafts((current) => ({ ...current, [level.id]: { ...current[level.id], min_score: Number(event.target.value) } }))} placeholder={t("creatorPrograms.minScorePh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
-                  <textarea value={String(levelValue(level, "description") ?? "")} onChange={(event) => setLevelDrafts((current) => ({ ...current, [level.id]: { ...current[level.id], description: event.target.value } }))} placeholder={t("creatorPrograms.levelDescriptionPh")} className="min-h-20 rounded-xl border border-slate-200 px-4 py-3 text-sm md:col-span-2" />
-                  <input value={String(levelValue(level, "entry_criterion") ?? "")} onChange={(event) => setLevelDrafts((current) => ({ ...current, [level.id]: { ...current[level.id], entry_criterion: event.target.value } }))} placeholder={t("creatorPrograms.entryPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
-                  <input value={String(levelValue(level, "delivery") ?? "")} onChange={(event) => setLevelDrafts((current) => ({ ...current, [level.id]: { ...current[level.id], delivery: event.target.value } }))} placeholder={t("creatorPrograms.deliveryPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
-                  <input value={String(levelValue(level, "perk") ?? "")} onChange={(event) => setLevelDrafts((current) => ({ ...current, [level.id]: { ...current[level.id], perk: event.target.value } }))} placeholder={t("creatorPrograms.perkPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm md:col-span-2" />
+                  <Field label={t("creatorPrograms.levelNamePh")} hint={t("creatorPrograms.levelNameHint")}>
+                    <input value={String(levelValue(level, "name") ?? "")} onChange={(event) => setLevelDrafts((current) => ({ ...current, [level.id]: { ...current[level.id], name: event.target.value } }))} placeholder={t("creatorPrograms.levelNamePh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+                  </Field>
+                  <Field label={t("creatorPrograms.minScorePh")} hint={t("creatorPrograms.minScoreHint")}>
+                    <input type="number" min={0} max={120} value={String(levelValue(level, "min_score") ?? 0)} onChange={(event) => setLevelDrafts((current) => ({ ...current, [level.id]: { ...current[level.id], min_score: Number(event.target.value) } }))} placeholder={t("creatorPrograms.minScorePh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+                  </Field>
+                  <Field label={t("creatorPrograms.levelDescriptionPh")} hint={t("creatorPrograms.levelDescriptionHint")} className="md:col-span-2">
+                    <textarea value={String(levelValue(level, "description") ?? "")} onChange={(event) => setLevelDrafts((current) => ({ ...current, [level.id]: { ...current[level.id], description: event.target.value } }))} placeholder={t("creatorPrograms.levelDescriptionPh")} className="min-h-20 rounded-xl border border-slate-200 px-4 py-3 text-sm" />
+                  </Field>
+                  <Field label={t("creatorPrograms.entryPh")} hint={t("creatorPrograms.entryHint")}>
+                    <input value={String(levelValue(level, "entry_criterion") ?? "")} onChange={(event) => setLevelDrafts((current) => ({ ...current, [level.id]: { ...current[level.id], entry_criterion: event.target.value } }))} placeholder={t("creatorPrograms.entryPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+                  </Field>
+                  <Field label={t("creatorPrograms.deliveryPh")} hint={t("creatorPrograms.deliveryHint")}>
+                    <input value={String(levelValue(level, "delivery") ?? "")} onChange={(event) => setLevelDrafts((current) => ({ ...current, [level.id]: { ...current[level.id], delivery: event.target.value } }))} placeholder={t("creatorPrograms.deliveryPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+                  </Field>
+                  <Field label={t("creatorPrograms.perkPh")} hint={t("creatorPrograms.perkHint")} className="md:col-span-2">
+                    <input value={String(levelValue(level, "perk") ?? "")} onChange={(event) => setLevelDrafts((current) => ({ ...current, [level.id]: { ...current[level.id], perk: event.target.value } }))} placeholder={t("creatorPrograms.perkPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+                  </Field>
                 </div>
                 <button type="button" className="mt-3 h-10 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white" onClick={() => void saveLevel(level)}>{t("creatorPrograms.saveLevel")}</button>
 
@@ -406,9 +452,15 @@ export function CreatorProgramLevelsEditor({
                       return (
                         <div key={category.id} className="rounded-xl border border-slate-200 bg-white p-3">
                           <div className="grid gap-3">
-                            <input value={draft.name} onChange={(event) => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, name: event.target.value } }))} placeholder={t("creatorPrograms.categoryNamePh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
-                            <input value={draft.description} onChange={(event) => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, description: event.target.value } }))} placeholder={t("creatorPrograms.categoryDescriptionPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
-                            <textarea value={draft.briefing} onChange={(event) => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, briefing: event.target.value } }))} placeholder={t("creatorPrograms.categoryBriefingPh")} className="min-h-24 rounded-xl border border-slate-200 px-4 py-3 text-sm" />
+                            <Field label={t("creatorPrograms.categoryNamePh")} hint={t("creatorPrograms.categoryNameHint")}>
+                              <input value={draft.name} onChange={(event) => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, name: event.target.value } }))} placeholder={t("creatorPrograms.categoryNamePh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+                            </Field>
+                            <Field label={t("creatorPrograms.categoryDescriptionPh")} hint={t("creatorPrograms.categoryDescriptionHint")}>
+                              <input value={draft.description} onChange={(event) => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, description: event.target.value } }))} placeholder={t("creatorPrograms.categoryDescriptionPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+                            </Field>
+                            <Field label={t("creatorPrograms.categoryBriefingPh")} hint={t("creatorPrograms.categoryBriefingHint")}>
+                              <textarea value={draft.briefing} onChange={(event) => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, briefing: event.target.value } }))} placeholder={t("creatorPrograms.categoryBriefingPh")} className="min-h-24 rounded-xl border border-slate-200 px-4 py-3 text-sm" />
+                            </Field>
                           </div>
                           <div className="mt-3 flex flex-wrap gap-2">
                             <button type="button" className="rounded-lg bg-brand-primary px-3 py-2 text-xs font-bold text-white" onClick={() => void saveCategory(level, category)}>{t("creatorPrograms.saveCategory")}</button>
@@ -428,9 +480,15 @@ export function CreatorProgramLevelsEditor({
                   <div className="mt-4 rounded-xl border border-dashed border-slate-200 bg-white p-3">
                     <p className="text-xs font-bold text-slate-600">{t("creatorPrograms.addCategory")}</p>
                     <div className="mt-3 grid gap-3">
-                      <input value={newCategory.name} onChange={(event) => setNewCategories((current) => ({ ...current, [level.id]: { ...newCategory, name: event.target.value } }))} placeholder={t("creatorPrograms.categoryNamePh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
-                      <input value={newCategory.description} onChange={(event) => setNewCategories((current) => ({ ...current, [level.id]: { ...newCategory, description: event.target.value } }))} placeholder={t("creatorPrograms.categoryDescriptionPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
-                      <textarea value={newCategory.briefing} onChange={(event) => setNewCategories((current) => ({ ...current, [level.id]: { ...newCategory, briefing: event.target.value } }))} placeholder={t("creatorPrograms.categoryBriefingPh")} className="min-h-24 rounded-xl border border-slate-200 px-4 py-3 text-sm" />
+                      <Field label={t("creatorPrograms.categoryNamePh")} hint={t("creatorPrograms.categoryNameHint")}>
+                        <input value={newCategory.name} onChange={(event) => setNewCategories((current) => ({ ...current, [level.id]: { ...newCategory, name: event.target.value } }))} placeholder={t("creatorPrograms.categoryNamePh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+                      </Field>
+                      <Field label={t("creatorPrograms.categoryDescriptionPh")} hint={t("creatorPrograms.categoryDescriptionHint")}>
+                        <input value={newCategory.description} onChange={(event) => setNewCategories((current) => ({ ...current, [level.id]: { ...newCategory, description: event.target.value } }))} placeholder={t("creatorPrograms.categoryDescriptionPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+                      </Field>
+                      <Field label={t("creatorPrograms.categoryBriefingPh")} hint={t("creatorPrograms.categoryBriefingHint")}>
+                        <textarea value={newCategory.briefing} onChange={(event) => setNewCategories((current) => ({ ...current, [level.id]: { ...newCategory, briefing: event.target.value } }))} placeholder={t("creatorPrograms.categoryBriefingPh")} className="min-h-24 rounded-xl border border-slate-200 px-4 py-3 text-sm" />
+                      </Field>
                     </div>
                     <button type="button" className="mt-3 inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white" onClick={() => void addCategory(level)}>
                       <Plus size={14} /> {t("creatorPrograms.addCategory")}
@@ -476,12 +534,24 @@ export function CreatorProgramLevelsEditor({
         <p className="text-sm font-black text-slate-950">{t("creatorPrograms.addLevel")}</p>
         <p className="text-xs text-slate-500">{t("creatorPrograms.addLevelHint")}</p>
         <div className="grid gap-3 md:grid-cols-2">
-          <input value={levelName} onChange={(event) => setLevelName(event.target.value)} placeholder={t("creatorPrograms.levelNamePh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
-          <input type="number" min={0} max={120} value={levelScore} onChange={(event) => setLevelScore(event.target.value)} placeholder={t("creatorPrograms.minScorePh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
-          <textarea value={levelDescription} onChange={(event) => setLevelDescription(event.target.value)} placeholder={t("creatorPrograms.levelDescriptionPh")} className="min-h-20 rounded-xl border border-slate-200 px-4 py-3 text-sm md:col-span-2" />
-          <input value={levelEntry} onChange={(event) => setLevelEntry(event.target.value)} placeholder={t("creatorPrograms.entryPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
-          <input value={levelDelivery} onChange={(event) => setLevelDelivery(event.target.value)} placeholder={t("creatorPrograms.deliveryPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
-          <input value={levelPerk} onChange={(event) => setLevelPerk(event.target.value)} placeholder={t("creatorPrograms.perkPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm md:col-span-2" />
+          <Field label={t("creatorPrograms.levelNamePh")} hint={t("creatorPrograms.levelNameHint")}>
+            <input value={levelName} onChange={(event) => setLevelName(event.target.value)} placeholder={t("creatorPrograms.levelNamePh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+          </Field>
+          <Field label={t("creatorPrograms.minScorePh")} hint={t("creatorPrograms.minScoreHint")}>
+            <input type="number" min={0} max={120} value={levelScore} onChange={(event) => setLevelScore(event.target.value)} placeholder={t("creatorPrograms.minScorePh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+          </Field>
+          <Field label={t("creatorPrograms.levelDescriptionPh")} hint={t("creatorPrograms.levelDescriptionHint")} className="md:col-span-2">
+            <textarea value={levelDescription} onChange={(event) => setLevelDescription(event.target.value)} placeholder={t("creatorPrograms.levelDescriptionPh")} className="min-h-20 rounded-xl border border-slate-200 px-4 py-3 text-sm" />
+          </Field>
+          <Field label={t("creatorPrograms.entryPh")} hint={t("creatorPrograms.entryHint")}>
+            <input value={levelEntry} onChange={(event) => setLevelEntry(event.target.value)} placeholder={t("creatorPrograms.entryPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+          </Field>
+          <Field label={t("creatorPrograms.deliveryPh")} hint={t("creatorPrograms.deliveryHint")}>
+            <input value={levelDelivery} onChange={(event) => setLevelDelivery(event.target.value)} placeholder={t("creatorPrograms.deliveryPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+          </Field>
+          <Field label={t("creatorPrograms.perkPh")} hint={t("creatorPrograms.perkHint")} className="md:col-span-2">
+            <input value={levelPerk} onChange={(event) => setLevelPerk(event.target.value)} placeholder={t("creatorPrograms.perkPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+          </Field>
         </div>
         <button type="submit" disabled={savingLevel} className="inline-flex h-11 w-fit items-center gap-2 rounded-xl bg-brand-primary px-4 text-sm font-bold text-white disabled:opacity-60">
           <Plus size={16} /> {t("creatorPrograms.addLevel")}
