@@ -449,21 +449,32 @@ function FinanceInner() {
     }
   }
 
-  async function approve(row: FinancePayment) {
+  async function approve(row: FinancePayment, withoutInvoice = false) {
     const due = dates[row.id]?.payment_due_date || row.payment_due_date || todayInput();
+    // #region agent log
+    fetch('http://127.0.0.1:7884/ingest/0391a91f-1f6f-4f66-a733-60f85fe7c54e',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'f1ada6'},body:JSON.stringify({sessionId:'f1ada6',hypothesisId:'A,B,D',location:'FinanceScreen.tsx:approve',message:'approve clicked',data:{paymentId:row.id,status:row.status,due,draftDue:dates[row.id]?.payment_due_date??null,rowDue:row.payment_due_date,todayInput:todayInput(),browserNow:new Date().toISOString(),browserTz:Intl.DateTimeFormat().resolvedOptions().timeZone,dueBeforeToday:due<todayInput()},timestamp:Date.now()})}).catch(()=>{});
+    // #endregion
     const confirmed = await alertConfirm(
-      t("finance.approveTitle"),
-      t("finance.approveText", { name: personName(row.creator), date: formatDay(due, locale) }),
-      t("finance.approve"),
+      withoutInvoice ? t("finance.approveWithoutInvoiceTitle") : t("finance.approveTitle"),
+      withoutInvoice
+        ? t("finance.approveWithoutInvoiceText", { name: personName(row.creator), date: formatDay(due, locale) })
+        : t("finance.approveText", { name: personName(row.creator), date: formatDay(due, locale) }),
+      withoutInvoice ? t("finance.approveWithoutInvoice") : t("finance.approve"),
     );
     if (!confirmed) return;
     setBusyId(row.id);
     try {
-      const res = await api.approveFinancePayment(row.id, due);
+      const res = await api.approveFinancePayment(row.id, due, withoutInvoice);
+      // #region agent log
+      fetch('http://127.0.0.1:7884/ingest/0391a91f-1f6f-4f66-a733-60f85fe7c54e',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'f1ada6'},body:JSON.stringify({sessionId:'f1ada6',hypothesisId:'A',location:'FinanceScreen.tsx:approve:success',message:'approve succeeded',data:{paymentId:row.id,due,status:res.data.status,paymentDue:res.data.payment_due_date},timestamp:Date.now()})}).catch(()=>{});
+      // #endregion
       replaceRow(res.data);
-      await alertSuccess(t("finance.approved"));
+      await alertSuccess(withoutInvoice ? t("finance.approvedWithoutInvoice") : t("finance.approved"));
       await reload();
     } catch (err) {
+      // #region agent log
+      fetch('http://127.0.0.1:7884/ingest/0391a91f-1f6f-4f66-a733-60f85fe7c54e',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'f1ada6'},body:JSON.stringify({sessionId:'f1ada6',hypothesisId:'A,C,D,E',location:'FinanceScreen.tsx:approve:error',message:'approve failed',data:{paymentId:row.id,due,error:err instanceof Error?err.message:String(err)},timestamp:Date.now()})}).catch(()=>{});
+      // #endregion
       await alertApiError(err);
     } finally {
       setBusyId(null);
@@ -763,6 +774,11 @@ function FinanceInner() {
                       {canEditDates ? (
                         <button type="button" disabled={busyId === row.id} onClick={() => void saveDates(row)} className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 px-4 text-xs font-extrabold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
                           {t("finance.saveDates")}
+                        </button>
+                      ) : null}
+                      {isManager && (row.status === "awaiting_invoice" || row.status === "rejected") ? (
+                        <button type="button" disabled={busyId === row.id} onClick={() => void approve(row, true)} className="inline-flex h-10 items-center justify-center rounded-xl border border-emerald-200 px-4 text-xs font-extrabold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50">
+                          {t("finance.approveWithoutInvoice")}
                         </button>
                       ) : null}
                       {isManager && row.status === "submitted" ? (

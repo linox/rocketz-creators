@@ -176,8 +176,8 @@ export const api = {
     laravelFetch<{ message: string; data: FinancePayment }>(`/finance-payments/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   submitFinanceInvoice: (id: number, mediaId: number) =>
     laravelFetch<{ message: string; data: FinancePayment }>(`/finance-payments/${id}/invoice`, { method: "POST", body: JSON.stringify({ media_id: mediaId }) }),
-  approveFinancePayment: (id: number, paymentDueDate: string) =>
-    laravelFetch<{ message: string; data: FinancePayment }>(`/finance-payments/${id}/approve`, { method: "POST", body: JSON.stringify({ payment_due_date: paymentDueDate }) }),
+  approveFinancePayment: (id: number, paymentDueDate: string, withoutInvoice = false) =>
+    laravelFetch<{ message: string; data: FinancePayment }>(`/finance-payments/${id}/approve`, { method: "POST", body: JSON.stringify({ payment_due_date: paymentDueDate, without_invoice: withoutInvoice }) }),
   rejectFinancePayment: (id: number, reason: string) =>
     laravelFetch<{ message: string; data: FinancePayment }>(`/finance-payments/${id}/reject`, { method: "POST", body: JSON.stringify({ reason }) }),
   payFinancePayment: (id: number) =>

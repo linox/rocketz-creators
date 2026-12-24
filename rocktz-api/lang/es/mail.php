@@ -267,6 +267,12 @@ return [
             'body' => "La factura de {{nome_campanha}} fue aprobada y el pago fue liberado.\n\nSe pagará hasta {{data_pagamento}}.",
             'cta' => 'Ver financiero',
         ],
+        'finance.payment_released_without_invoice' => [
+            'subject' => 'Pago liberado: {{nome_campanha}}',
+            'greeting' => 'Hola, {{nome_criador}}!',
+            'body' => "El pago de {{nome_campanha}} fue liberado sin factura.\n\nSe pagará hasta {{data_pagamento}}.",
+            'cta' => 'Ver financiero',
+        ],
         'coupon.incomplete_name' => [
             'subject' => 'Completa tu nombre para participar del cupón {{codigo}}',
             'greeting' => 'Hola, {{nome_criador}}!',

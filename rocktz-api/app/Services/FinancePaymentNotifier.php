@@ -135,7 +135,7 @@ class FinancePaymentNotifier
         ]);
     }
 
-    public function paymentReleased(FinancePayment $payment): void
+    public function paymentReleased(FinancePayment $payment, bool $withoutInvoice = false): void
     {
         $payment->loadMissing(['creator.user', 'company', 'campaign', 'recurringContract']);
         $user = $payment->creator?->user;
@@ -143,7 +143,7 @@ class FinancePaymentNotifier
         $dateKey = $payment->payment_due_date?->toDateString() ?? 'none';
         if ($user) {
             $this->mail->send(
-                MailTemplateKey::PaymentReleased,
+                $withoutInvoice ? MailTemplateKey::PaymentReleasedWithoutInvoice : MailTemplateKey::PaymentReleased,
                 $user,
                 $context,
                 $payment,
@@ -153,7 +153,7 @@ class FinancePaymentNotifier
 
         $this->notifications->notifyCreator($payment->creator_id, [
             'title' => __('auth.finance_payment_released_title'),
-            'message' => __('auth.finance_payment_released', [
+            'message' => __($withoutInvoice ? 'auth.finance_payment_released_without_invoice' : 'auth.finance_payment_released', [
                 'work' => $context['nome_campanha'],
                 'date' => $context['data_pagamento'],
             ]),

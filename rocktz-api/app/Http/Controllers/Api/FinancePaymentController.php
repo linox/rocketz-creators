@@ -199,18 +199,50 @@ class FinancePaymentController extends Controller
     public function approve(Request $request, FinancePayment $financePayment): JsonResponse
     {
         $this->assertCanManage($request, $financePayment);
-        abort_unless($financePayment->status === FinancePaymentStatus::Submitted, 422, __('auth.finance_not_submitted'));
+        $withoutInvoice = $request->boolean('without_invoice');
+        if ($withoutInvoice) {
+            abort_unless(
+                in_array($financePayment->status, [FinancePaymentStatus::AwaitingInvoice, FinancePaymentStatus::Rejected], true),
+                422,
+                __('auth.finance_invoice_not_awaiting'),
+            );
+        } else {
+            abort_unless($financePayment->status === FinancePaymentStatus::Submitted, 422, __('auth.finance_not_submitted'));
+        }
 
-        $data = $request->validate([
-            'payment_due_date' => ['nullable', 'date', 'after_or_equal:today'],
-        ]);
+        // #region agent log
+        $incomingDue = $request->input('payment_due_date');
+        $storedDue = $financePayment->payment_due_date?->toDateString();
+        $serverToday = now()->toDateString();
+        $serverTz = (string) config('app.timezone');
+        file_put_contents('/Users/diogobruno/Documents/GitHub/rocketz-creators-/.cursor/debug-f1ada6.log', json_encode(['sessionId' => 'f1ada6', 'hypothesisId' => 'A,B,C,D', 'location' => 'FinancePaymentController.php:approve:entry', 'message' => 'approve request received', 'data' => ['paymentId' => $financePayment->id, 'status' => $financePayment->status?->value ?? (string) $financePayment->status, 'incomingDue' => $incomingDue, 'incomingType' => gettype($incomingDue), 'storedDue' => $storedDue, 'invoiceDue' => $financePayment->invoice_due_date?->toDateString(), 'serverToday' => $serverToday, 'serverNow' => now()->toIso8601String(), 'serverTz' => $serverTz, 'incomingBeforeToday' => is_string($incomingDue) && $incomingDue !== '' ? Carbon::parse($incomingDue)->startOfDay()->lt(now()->startOfDay()) : null, 'storedBeforeToday' => $storedDue ? Carbon::parse($storedDue)->startOfDay()->lt(now()->startOfDay()) : null], 'timestamp' => (int) (microtime(true) * 1000)]).PHP_EOL, FILE_APPEND);
+        // #endregion
+
+        try {
+            $data = $request->validate([
+                'payment_due_date' => ['nullable', 'date'],
+                'without_invoice' => ['sometimes', 'boolean'],
+            ]);
+        } catch (ValidationException $e) {
+            // #region agent log
+            file_put_contents('/Users/diogobruno/Documents/GitHub/rocketz-creators-/.cursor/debug-f1ada6.log', json_encode(['sessionId' => 'f1ada6', 'hypothesisId' => 'A,C,D', 'location' => 'FinancePaymentController.php:approve:laravel-validate', 'message' => 'laravel after_or_equal today failed', 'data' => ['paymentId' => $financePayment->id, 'errors' => $e->errors(), 'incomingDue' => $incomingDue, 'serverToday' => $serverToday], 'timestamp' => (int) (microtime(true) * 1000)]).PHP_EOL, FILE_APPEND);
+            // #endregion
+            throw $e;
+        }
 
         $due = $data['payment_due_date'] ?? $financePayment->payment_due_date?->toDateString();
-        if (! $due || Carbon::parse($due)->startOfDay()->lt(now()->startOfDay())) {
+        if (! $due) {
+            // #region agent log
+            file_put_contents('/Users/diogobruno/Documents/GitHub/rocketz-creators-/.cursor/debug-f1ada6.log', json_encode(['sessionId' => 'f1ada6', 'hypothesisId' => 'E', 'location' => 'FinancePaymentController.php:approve:manual-check', 'message' => 'manual past-date check failed', 'data' => ['paymentId' => $financePayment->id, 'due' => $due, 'serverToday' => $serverToday, 'usedStoredFallback' => ! array_key_exists('payment_due_date', $data) || $data['payment_due_date'] === null], 'timestamp' => (int) (microtime(true) * 1000)]).PHP_EOL, FILE_APPEND);
+            // #endregion
             throw ValidationException::withMessages([
                 'payment_due_date' => __('auth.finance_payment_date'),
             ]);
         }
+
+        // #region agent log
+        file_put_contents('/Users/diogobruno/Documents/GitHub/rocketz-creators-/.cursor/debug-f1ada6.log', json_encode(['sessionId' => 'f1ada6', 'hypothesisId' => 'A,E', 'location' => 'FinancePaymentController.php:approve:accepted', 'message' => 'approve date accepted', 'data' => ['paymentId' => $financePayment->id, 'due' => $due, 'serverToday' => $serverToday], 'timestamp' => (int) (microtime(true) * 1000)]).PHP_EOL, FILE_APPEND);
+        // #endregion
 
         $financePayment->fill([
             'payment_due_date' => $due,
@@ -221,7 +253,7 @@ class FinancePaymentController extends Controller
         ])->save();
 
         $this->sync->mirrorCampaign($financePayment);
-        $this->notifier->paymentReleased($financePayment);
+        $this->notifier->paymentReleased($financePayment, $withoutInvoice);
 
         return response()->json([
             'message' => __('auth.finance_payment_released_title'),

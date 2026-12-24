@@ -267,6 +267,12 @@ return [
             'body' => "The invoice for {{nome_campanha}} was approved and payment was released.\n\nIt will be paid by {{data_pagamento}}.",
             'cta' => 'Open finance',
         ],
+        'finance.payment_released_without_invoice' => [
+            'subject' => 'Payment released: {{nome_campanha}}',
+            'greeting' => 'Hi, {{nome_criador}}!',
+            'body' => "Payment for {{nome_campanha}} was released without an invoice.\n\nIt will be paid by {{data_pagamento}}.",
+            'cta' => 'Open finance',
+        ],
         'coupon.incomplete_name' => [
             'subject' => 'Complete your name to take part in coupon {{codigo}}',
             'greeting' => 'Hi, {{nome_criador}}!',

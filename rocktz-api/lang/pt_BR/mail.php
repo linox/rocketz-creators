@@ -267,6 +267,12 @@ return [
             'body' => "A nota fiscal de {{nome_campanha}} foi aprovada e o pagamento foi liberado.\n\nEle será pago até {{data_pagamento}}.",
             'cta' => 'Ver financeiro',
         ],
+        'finance.payment_released_without_invoice' => [
+            'subject' => 'Pagamento liberado: {{nome_campanha}}',
+            'greeting' => 'Olá, {{nome_criador}}!',
+            'body' => "O pagamento de {{nome_campanha}} foi liberado sem nota fiscal.\n\nEle será pago até {{data_pagamento}}.",
+            'cta' => 'Ver financeiro',
+        ],
         'coupon.incomplete_name' => [
             'subject' => 'Complete seu nome para participar do cupom {{codigo}}',
             'greeting' => 'Olá, {{nome_criador}}!',

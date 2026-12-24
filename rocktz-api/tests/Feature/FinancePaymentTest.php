@@ -334,16 +334,9 @@ class FinancePaymentTest extends TestCase
 
         $this->asUser($manager)
             ->postJson("/api/finance-payments/{$paymentId}/approve", [])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('payment_due_date');
-
-        $this->asUser($manager)
-            ->postJson("/api/finance-payments/{$paymentId}/approve", [
-                'payment_due_date' => '2026-11-20',
-            ])
             ->assertOk()
             ->assertJsonPath('data.status', 'released')
-            ->assertJsonPath('data.payment_due_date', '2026-11-20');
+            ->assertJsonPath('data.payment_due_date', '2026-10-01');
 
         $this->assertDatabaseHas('mail_messages', [
             'user_id' => $creator->user_id,
@@ -360,6 +353,57 @@ class FinancePaymentTest extends TestCase
         $paid = CampaignCreator::query()->where('campaign_id', $campaign->id)->first();
         $this->assertSame(PaymentStatus::Paid, $paid->payment_status);
         $this->assertSame('2026-10-28', $paid->payment_date?->toDateString());
+    }
+
+    public function test_manager_can_release_payment_without_an_invoice(): void
+    {
+        $this->travelTo('2026-10-28');
+        [$company, $manager, $creator, $campaign] = $this->scene();
+        $paymentId = $this->asUser($manager)
+            ->getJson('/api/finance-payments?company_id='.$company->id)
+            ->json('data.0.id');
+
+        $this->asUser($manager)
+            ->postJson("/api/finance-payments/{$paymentId}/approve", [])
+            ->assertUnprocessable();
+
+        $this->asUser($creator->user)
+            ->postJson("/api/finance-payments/{$paymentId}/approve", ['without_invoice' => true])
+            ->assertForbidden();
+
+        $this->asUser($manager)
+            ->postJson("/api/finance-payments/{$paymentId}/approve", [
+                'without_invoice' => true,
+                'payment_due_date' => '2026-10-15',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'released')
+            ->assertJsonPath('data.payment_due_date', '2026-10-15');
+
+        $this->assertDatabaseHas('notifications', [
+            'creator_id' => $creator->id,
+            'title' => 'Pagamento liberado',
+        ]);
+        $this->assertDatabaseHas('mail_messages', [
+            'user_id' => $creator->user_id,
+            'template_key' => MailTemplateKey::PaymentReleasedWithoutInvoice->value,
+        ]);
+        $this->assertSame(PaymentStatus::Scheduled, CampaignCreator::query()->where('campaign_id', $campaign->id)->first()->payment_status);
+
+        $media = MediaFile::factory()->create([
+            'uploaded_by' => $creator->user_id,
+            'filename' => 'nota-tardia.pdf',
+            'mime_type' => 'application/pdf',
+            'path' => 'documents/nota-tardia.pdf',
+        ]);
+        $this->asUser($creator->user)
+            ->postJson("/api/finance-payments/{$paymentId}/invoice", ['media_id' => $media->id])
+            ->assertUnprocessable();
+
+        $this->asUser($manager)
+            ->postJson("/api/finance-payments/{$paymentId}/pay")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'paid');
     }
 
     public function test_overdue_invoice_email_repeats_daily_until_the_file_is_sent(): void

@@ -41,6 +41,7 @@ enum MailTemplateKey: string
     case InvoiceSubmitted = 'finance.invoice_submitted';
     case InvoiceRejected = 'finance.invoice_rejected';
     case PaymentReleased = 'finance.payment_released';
+    case PaymentReleasedWithoutInvoice = 'finance.payment_released_without_invoice';
     case BarterDelivered = 'barter.delivered';
     case CouponIncompleteName = 'coupon.incomplete_name';
     case ConversationStarted = 'conversation.started';
@@ -172,7 +173,7 @@ enum MailTemplateKey: string
             self::TwoFactorCode => ['codigo'],
             self::InvoiceDue, self::InvoiceOverdue => ['link_plataforma', 'data_limite', 'nome_campanha'],
             self::InvoiceRejected => ['link_plataforma', 'motivo_reprovacao'],
-            self::PaymentReleased => ['link_plataforma', 'data_pagamento'],
+            self::PaymentReleased, self::PaymentReleasedWithoutInvoice => ['link_plataforma', 'data_pagamento'],
             self::BarterDelivered => ['nome_campanha', 'codigo_rastreio', 'link_campanha'],
             self::CouponIncompleteName => ['codigo'],
             default => ['link_plataforma'],
@@ -202,7 +203,7 @@ enum MailTemplateKey: string
             self::InvoiceDue, self::InvoiceOverdue => ['nome_campanha', 'nome_empresa', 'data_limite', 'valor_campanha'],
             self::InvoiceSubmitted => ['nome_criador', 'nome_campanha', 'valor_campanha'],
             self::InvoiceRejected => ['nome_campanha', 'motivo_reprovacao'],
-            self::PaymentReleased => ['nome_campanha', 'valor_campanha', 'data_pagamento'],
+            self::PaymentReleased, self::PaymentReleasedWithoutInvoice => ['nome_campanha', 'valor_campanha', 'data_pagamento'],
             self::BarterDelivered => ['nome_criador', 'nome_campanha', 'codigo_rastreio'],
             self::CouponIncompleteName => ['codigo', 'motivo_reprovacao'],
             self::ConversationStarted => ['assunto', 'nome_trabalho'],
