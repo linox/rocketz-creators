@@ -91,6 +91,7 @@ function ManageInner() {
   const [contracts, setContracts] = useState<RecurringContract[]>([]);
   const [setupStep, setSetupStep] = useState<SetupStep>("visual");
   const [manageTab, setManageTab] = useState<ManageTab>("overview");
+  const openedProgramId = useRef<number | null>(null);
 
   useEffect(() => {
     if (user.role === "creator") {
@@ -118,6 +119,10 @@ function ManageInner() {
   const available = pool.filter((creator) => !memberIds.has(creator.id) && !openInviteIds.has(creator.id));
 
   function applyProgram(next: CreatorProgram) {
+    if (openedProgramId.current !== next.id) {
+      openedProgramId.current = next.id;
+      setManageTab(next.status === "draft" ? "setup" : "overview");
+    }
     setProgram(next);
     setLevelHashtags(Object.fromEntries((next.levels ?? []).map((level) => [level.id, (level.hashtags ?? []).map((tag) => `#${tag}`).join(" ")])));
   }
@@ -168,20 +173,21 @@ function ManageInner() {
   }
 
   const isAdmin = user.role === "admin";
-  const isDraft = program.status !== "published";
-  const setupSteps: SetupStep[] = isDraft
+  const isPublished = program.status === "published";
+  const needsPublish = program.status !== "published";
+  const setupSteps: SetupStep[] = needsPublish
     ? (isAdmin ? ["visual", "levels", "delivery", "landing", "review"] : ["visual", "levels", "delivery", "review"])
     : (isAdmin ? ["visual", "levels", "delivery", "landing"] : ["visual", "levels", "delivery"]);
   const setupIndex = Math.max(0, setupSteps.indexOf(setupStep));
-  const showSetup = isDraft || manageTab === "setup";
+  const showSetup = manageTab === "setup";
   const showVisual = showSetup && setupStep === "visual";
   const showLevels = showSetup && setupStep === "levels";
   const showDelivery = showSetup && setupStep === "delivery";
   const showLanding = showSetup && setupStep === "landing" && isAdmin;
-  const showReview = isDraft && setupStep === "review";
-  const showOverview = !isDraft && manageTab === "overview";
-  const showPeople = !isDraft && manageTab === "people";
-  const showMetrics = !isDraft && manageTab === "metrics";
+  const showReview = needsPublish && manageTab === "setup" && setupStep === "review";
+  const showOverview = manageTab === "overview";
+  const showPeople = manageTab === "people";
+  const showMetrics = manageTab === "metrics";
   const criteriaCount = program.levels.reduce((total, level) => total + (level.criteria?.length ?? 0), 0);
 
   async function publishProgram() {
@@ -215,7 +221,7 @@ function ManageInner() {
       setSetupStep(next);
       return;
     }
-    if (!isDraft) setManageTab("overview");
+    setManageTab("overview");
   }
 
   function goBack() {
@@ -224,11 +230,7 @@ function ManageInner() {
       setSetupStep(prev);
       return;
     }
-    if (!isDraft) {
-      setManageTab("overview");
-      return;
-    }
-    router.push("/creator-programs");
+    setManageTab("overview");
   }
 
   async function syncHashtags() {
@@ -270,64 +272,47 @@ function ManageInner() {
         <div>
           <Link href="/creator-programs" className="text-xs font-bold text-slate-500">{t("creatorPrograms.back")}</Link>
           <h1 className="mt-1 text-2xl font-black text-slate-950">{program.name}</h1>
-          <p className="text-sm text-slate-500">{program.company?.name}</p>
+          <p className="text-sm text-slate-500">{program.company?.name} · {t(`creatorPrograms.status.${program.status}`)}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href={creatorProgramPath(program.slug)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700">{t("creatorPrograms.openCreatorBoard")}</Link>
           {program.landing_status === "published" ? (
             <Link href={creatorProgramLandingPath(program.slug)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700">{t("creatorPrograms.openLanding")}</Link>
           ) : null}
-          {isDraft ? null : (
+          {isPublished ? (
             <button type="button" className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700" onClick={async () => {
               try {
                 const res = await api.disableCreatorProgram(program.id);
                 applyProgram(res.data);
+                setManageTab("overview");
                 setSetupStep("visual");
               } catch (err) {
                 await alertApiError(err);
               }
             }}>{t("creatorPrograms.disable")}</button>
+          ) : (
+            <button type="button" className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white" onClick={() => void publishProgram()}>{t("creatorPrograms.publish")}</button>
           )}
         </div>
       </header>
 
-      {isDraft ? (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-xs font-bold tracking-wider text-slate-400 uppercase">{t("creatorPrograms.setupProgress", { current: setupIndex + 1, total: setupSteps.length })}</p>
-          <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.setupHint")}</p>
-          <div className="mt-4 flex gap-2 overflow-x-auto">
-            {setupSteps.map((step, index) => (
-              <button
-                key={step}
-                type="button"
-                onClick={() => setSetupStep(step)}
-                className={`min-w-24 flex-1 rounded-xl px-3 py-2 text-left text-xs font-bold ${setupStep === step ? "bg-brand-primary text-white" : index < setupIndex ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-500"}`}
-              >
-                {index + 1}. {t(`creatorPrograms.setupSteps.${step}`)}
-              </button>
-            ))}
-          </div>
-          <p className="mt-3 text-sm text-slate-600">{t(`creatorPrograms.setupStepHints.${setupStep}`)}</p>
-        </section>
-      ) : (
-        <div className="flex gap-2 overflow-x-auto">
-          {(["overview", "people", "metrics", "setup"] as const).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => {
-                setManageTab(tab);
-                if (tab === "setup") setSetupStep("visual");
-              }}
-              className={`rounded-xl px-4 py-2 text-xs font-bold ${manageTab === tab ? "bg-slate-900 text-white" : "border border-slate-200 bg-white text-slate-700"}`}
-            >
-              {t(`creatorPrograms.manageTabs.${tab}`)}
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="flex gap-2 overflow-x-auto">
+        {(["overview", "people", "metrics", "setup"] as const).map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            onClick={() => {
+              setManageTab(tab);
+              if (tab === "setup") setSetupStep("visual");
+            }}
+            className={`rounded-xl px-4 py-2 text-xs font-bold ${manageTab === tab ? "bg-slate-900 text-white" : "border border-slate-200 bg-white text-slate-700"}`}
+          >
+            {t(`creatorPrograms.manageTabs.${tab}`)}
+          </button>
+        ))}
+      </div>
 
-      {!isDraft && manageTab === "setup" ? (
+      {manageTab === "setup" ? (
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <p className="text-xs font-bold tracking-wider text-slate-400 uppercase">{t("creatorPrograms.setupProgress", { current: setupIndex + 1, total: setupSteps.length })}</p>
           <div className="mt-4 flex gap-2 overflow-x-auto">
