@@ -49,6 +49,7 @@ type PanelProps = {
   emptyHint?: string;
   currency?: string | null;
   syncStatus?: PostMetricsSyncStatusView | null;
+  syncQueuedHint?: string;
 };
 
 type CampaignProps = {
@@ -199,7 +200,7 @@ function syncRowClass(status: PostMetricsSyncItemStatus): string {
   return "bg-slate-100 text-slate-600";
 }
 
-function MetricsSyncStatusBanner({ status }: { status: PostMetricsSyncStatusView }) {
+function MetricsSyncStatusBanner({ status, queuedHint }: { status: PostMetricsSyncStatusView; queuedHint?: string }) {
   const { t } = useTranslation("app");
   const done = status.items.filter((item) => item.status === "done").length;
   const failed = status.items.filter((item) => item.status === "failed").length;
@@ -216,7 +217,7 @@ function MetricsSyncStatusBanner({ status }: { status: PostMetricsSyncStatusView
             : "campaignDetail.metricsUpdated";
   const hint =
     status.phase === "queued"
-      ? t("campaignDetail.metricsSyncQueuedHint")
+      ? queuedHint || t("campaignDetail.metricsSyncQueuedHint")
       : status.phase === "done"
         ? t("campaignDetail.metricsSyncDoneHint", { count: done || status.processed })
         : status.phase === "partial"
@@ -266,6 +267,7 @@ export function PostMetricsPanel({
   emptyHint,
   currency,
   syncStatus,
+  syncQueuedHint,
 }: PanelProps) {
   const { t } = useTranslation("app");
   const { formatCurrency } = usePrivacy();
@@ -432,7 +434,7 @@ export function PostMetricsPanel({
           </div>
         </div>
 
-        {syncStatus ? <MetricsSyncStatusBanner status={syncStatus} /> : null}
+        {syncStatus ? <MetricsSyncStatusBanner status={syncStatus} queuedHint={syncQueuedHint} /> : null}
 
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
           <label className="min-w-0 flex-1">

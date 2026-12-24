@@ -1376,6 +1376,7 @@ function DetailInner() {
             </button>
           ) : null}
         </div>
+        {view !== "metrics" ? (
         <div className="mt-4">
         <MonthScopeBar
           selected={selectedMonth}
@@ -1394,6 +1395,7 @@ function DetailInner() {
           <OpenBacklogPanel items={carriedBacklog} />
         </div>
         </div>
+        ) : null}
       </div>
 
       {view === "creators" ? (
