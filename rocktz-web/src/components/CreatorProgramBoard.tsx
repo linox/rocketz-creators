@@ -79,6 +79,11 @@ export function CreatorProgramBoard({
                 {level.entry_criterion ? <p className="mt-2 text-xs font-semibold text-slate-600">{t("creatorPrograms.entry")}: {level.entry_criterion}</p> : null}
                 {level.delivery ? <p className="text-xs font-semibold text-slate-600">{t("creatorPrograms.delivery")}: {level.delivery}</p> : null}
                 {level.perk ? <p className="text-xs font-semibold text-slate-600">{t("creatorPrograms.perk")}: {level.perk}</p> : null}
+                {(level.categories ?? []).length > 0 ? (
+                  <p className="mt-2 text-xs font-semibold text-slate-600">
+                    {t("creatorPrograms.levelCategoriesTitle")}: {(level.categories ?? []).map((category) => category.name).join(" · ")}
+                  </p>
+                ) : null}
                 {showLevelCounts ? (
                   <>
                     <p className="mt-2 text-xs font-bold" style={{ color }}>{t("creatorPrograms.membersCount", { count: level.members_count })}</p>

@@ -14,7 +14,10 @@ use App\Models\CreatorProgram;
 use App\Models\CreatorProgramApplication;
 use App\Models\CreatorProgramCriterion;
 use App\Models\CreatorProgramLevel;
+use App\Models\CreatorProgramLevelCategory;
+use App\Enums\CampaignStatus;
 use App\Enums\NotificationType;
+use App\Models\Campaign;
 use App\Models\CreatorProgramContent;
 use App\Models\CreatorProgramInvite;
 use App\Models\CreatorProgramMember;
@@ -186,6 +189,41 @@ class CreatorProgramService
         }
 
         return $created->fresh(['criteria', 'recurringContract']) ?? $created;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function saveCategory(CreatorProgram $program, CreatorProgramLevel $level, array $data, ?CreatorProgramLevelCategory $category = null): CreatorProgramLevelCategory
+    {
+        abort_unless((int) $level->creator_program_id === (int) $program->id, 404);
+        if ($category) {
+            abort_unless((int) $category->creator_program_level_id === (int) $level->id, 404);
+            $payload = [];
+            if (array_key_exists('name', $data)) {
+                $payload['name'] = trim((string) $data['name']);
+            }
+            if (array_key_exists('description', $data)) {
+                $payload['description'] = filled($data['description']) ? trim((string) $data['description']) : null;
+            }
+            if (array_key_exists('briefing', $data)) {
+                $payload['briefing'] = filled($data['briefing']) ? trim((string) $data['briefing']) : null;
+            }
+            if (array_key_exists('position', $data)) {
+                $payload['position'] = (int) $data['position'];
+            }
+            $category->fill($payload)->save();
+
+            return $category->fresh() ?? $category;
+        }
+
+        return CreatorProgramLevelCategory::query()->create([
+            'creator_program_level_id' => $level->id,
+            'position' => (int) ($data['position'] ?? ((int) $level->categories()->max('position') + 1)),
+            'name' => trim((string) $data['name']),
+            'description' => filled($data['description'] ?? null) ? trim((string) $data['description']) : null,
+            'briefing' => filled($data['briefing'] ?? null) ? trim((string) $data['briefing']) : null,
+        ]);
     }
 
     private function copyCriteriaFromPreviousLevel(CreatorProgram $program, CreatorProgramLevel $level): void
@@ -412,7 +450,7 @@ class CreatorProgramService
      */
     public function presentLanding(CreatorProgram $program, bool $preview = false): array
     {
-        $program->loadMissing(['company', 'levels']);
+        $program->loadMissing(['company', 'levels.categories']);
 
         return [
             'id' => $program->id,
@@ -443,6 +481,11 @@ class CreatorProgramService
                 'delivery' => $level->delivery,
                 'perk' => $level->perk,
                 'color' => $level->resolvedColor(),
+                'categories' => $level->categories->map(fn (CreatorProgramLevelCategory $category) => [
+                    'id' => $category->id,
+                    'name' => $category->name,
+                    'description' => $category->description,
+                ])->values(),
             ])->values(),
         ];
     }
@@ -673,8 +716,15 @@ class CreatorProgramService
      */
     public function present(CreatorProgram $program, bool $withRanking = false): array
     {
-        $program->loadMissing(['company', 'levels.recurringContract', 'levels.criteria', 'criteria', 'members.creator', 'members.level', 'invites.creator', 'invites.level', 'contents.creator.landingSignups', 'applications.creator']);
+        $program->loadMissing(['company', 'levels.recurringContract', 'levels.criteria', 'levels.categories', 'criteria', 'members.creator', 'members.level', 'invites.creator', 'invites.level', 'contents.creator.landingSignups', 'applications.creator']);
         $ranking = $withRanking ? $this->scoring->ranking($program) : [];
+        $challengesByLevel = Campaign::query()
+            ->with('programLevelCategory:id,name')
+            ->where('creator_program_id', $program->id)
+            ->where('status', '!=', CampaignStatus::Finished)
+            ->orderByDesc('id')
+            ->get()
+            ->groupBy('creator_program_level_id');
         $byCreator = [];
         foreach ($ranking as $row) {
             $byCreator[(int) $row['creator_id']] = $row;
@@ -727,6 +777,21 @@ class CreatorProgramService
                 'hashtags' => $level->trackingHashtags($program),
                 'members_count' => $program->members->where('creator_program_level_id', $level->id)->count(),
                 'criteria' => $level->criteria->map(fn (CreatorProgramCriterion $criterion) => $this->presentCriterion($criterion))->values(),
+                'categories' => $level->categories->map(fn (CreatorProgramLevelCategory $category) => [
+                    'id' => $category->id,
+                    'position' => (int) $category->position,
+                    'name' => $category->name,
+                    'description' => $category->description,
+                    'briefing' => $category->briefing,
+                    'challenges' => ($challengesByLevel->get($level->id) ?? $challengesByLevel->get((string) $level->id) ?? collect())
+                        ->where('creator_program_level_category_id', $category->id)
+                        ->map(fn (Campaign $campaign) => $this->presentChallenge($campaign))
+                        ->values(),
+                ])->values(),
+                'challenges' => ($challengesByLevel->get($level->id) ?? $challengesByLevel->get((string) $level->id) ?? collect())
+                    ->whereNull('creator_program_level_category_id')
+                    ->map(fn (Campaign $campaign) => $this->presentChallenge($campaign))
+                    ->values(),
             ])->values(),
             'criteria' => $program->levels
                 ->flatMap(fn (CreatorProgramLevel $level) => $level->criteria)
@@ -800,6 +865,22 @@ class CreatorProgramService
             'weight' => (int) $criterion->weight,
             'unit' => $criterion->unit,
             'position' => (int) $criterion->position,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function presentChallenge(Campaign $campaign): array
+    {
+        return [
+            'id' => $campaign->id,
+            'name' => $campaign->name,
+            'status' => $campaign->status?->value ?? (string) $campaign->status,
+            'category_id' => $campaign->creator_program_level_category_id ? (int) $campaign->creator_program_level_category_id : null,
+            'category_name' => $campaign->programLevelCategory?->name,
+            'start_date' => $campaign->start_date?->toDateString(),
+            'end_date' => $campaign->end_date?->toDateString(),
         ];
     }
 

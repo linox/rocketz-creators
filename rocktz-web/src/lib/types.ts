@@ -327,6 +327,27 @@ export type CreatorProgramLevel = {
   hashtags?: string[];
   members_count: number;
   criteria?: CreatorProgramCriterion[];
+  categories?: CreatorProgramLevelCategory[];
+  challenges?: CreatorProgramChallenge[];
+};
+
+export type CreatorProgramLevelCategory = {
+  id: number;
+  position?: number;
+  name: string;
+  description: string | null;
+  briefing?: string | null;
+  challenges?: CreatorProgramChallenge[];
+};
+
+export type CreatorProgramChallenge = {
+  id: number;
+  name: string;
+  status: string;
+  category_id: number | null;
+  category_name: string | null;
+  start_date: string | null;
+  end_date: string | null;
 };
 
 export type CreatorProgramContent = {
@@ -645,7 +666,11 @@ export type Campaign = {
   max_followers?: number | null;
   creator_groups?: { id: number; name: string }[];
   creator_group_id?: number | null;
+  creator_program_id?: number | null;
+  creator_program_level_id?: number | null;
+  creator_program_level_category_id?: number | null;
   level?: { id: number; name: string | null } | null;
+  program_level?: { id: number; name: string | null; category_id: number | null; category_name: string | null } | null;
   landing_page?: { id: number; display_name: string; slug: string } | null;
   company?: { id: number; name: string; logo_url: string | null; status: string; segment?: string | null; country?: string | null; currency?: string | null };
   name: string;

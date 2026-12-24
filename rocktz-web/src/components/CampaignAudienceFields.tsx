@@ -22,6 +22,7 @@ export function CampaignAudienceFields({
   onMinFollowersChange,
   onMaxFollowersChange,
   lockedLevel = null,
+  lockedHint,
 }: {
   companyId?: number | null;
   groupIds: number[];
@@ -33,6 +34,7 @@ export function CampaignAudienceFields({
   onMinFollowersChange: (value: string) => void;
   onMaxFollowersChange: (value: string) => void;
   lockedLevel?: { id: number; name: string } | null;
+  lockedHint?: string;
 }) {
   const { t } = useTranslation("app");
   const [groups, setGroups] = useState<CreatorGroup[]>([]);
@@ -71,7 +73,7 @@ export function CampaignAudienceFields({
           <UsersRound size={12} className="text-indigo-600" /> {t("campaigns.audienceTitle")}
         </span>
         <span className="mt-1 block text-[10px] leading-relaxed text-[#64748B]">
-          {lockedLevel ? t("campaigns.challengeLocked", { name: lockedLevel.name }) : t("campaigns.audienceHint")}
+          {lockedLevel ? (lockedHint || t("campaigns.challengeLocked", { name: lockedLevel.name })) : t("campaigns.audienceHint")}
         </span>
       </div>
       {lockedLevel ? (

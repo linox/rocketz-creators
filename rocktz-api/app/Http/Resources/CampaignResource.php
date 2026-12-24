@@ -26,7 +26,11 @@ class CampaignResource extends JsonResource
             'id' => $this->id,
             'company_id' => $this->company_id,
             'creator_group_id' => $this->creator_group_id ? (int) $this->creator_group_id : null,
+            'creator_program_id' => $this->creator_program_id ? (int) $this->creator_program_id : null,
+            'creator_program_level_id' => $this->creator_program_level_id ? (int) $this->creator_program_level_id : null,
+            'creator_program_level_category_id' => $this->creator_program_level_category_id ? (int) $this->creator_program_level_category_id : null,
             'level' => $this->levelPayload(),
+            'program_level' => $this->programLevelPayload(),
             'company' => $this->whenLoaded('company', fn () => [
                 'id' => $this->company->id,
                 'name' => $this->company->name,
@@ -162,6 +166,26 @@ class CampaignResource extends JsonResource
         return [
             'id' => (int) $this->creator_group_id,
             'name' => $name,
+        ];
+    }
+
+    /**
+     * @return array{id: int, name: string|null, category_id: int|null, category_name: string|null}|null
+     */
+    private function programLevelPayload(): ?array
+    {
+        if (! $this->creator_program_level_id) {
+            return null;
+        }
+
+        $name = $this->relationLoaded('programLevel') ? $this->programLevel?->name : null;
+        $categoryName = $this->relationLoaded('programLevelCategory') ? $this->programLevelCategory?->name : null;
+
+        return [
+            'id' => (int) $this->creator_program_level_id,
+            'name' => $name,
+            'category_id' => $this->creator_program_level_category_id ? (int) $this->creator_program_level_category_id : null,
+            'category_name' => $categoryName,
         ];
     }
 

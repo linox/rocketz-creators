@@ -1,12 +1,15 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { CreateCampaignModal } from "@/components/CreateCampaignModal";
 import { Select2Field } from "@/components/Select2Field";
 import { api } from "@/lib/api";
 import { alertApiError, alertConfirm, alertSuccess, alertWarning } from "@/lib/alerts";
-import type { CreatorProgram, CreatorProgramCriterion, CreatorProgramLevel } from "@/lib/types";
+import { useAuth } from "@/lib/use-auth";
+import type { Company, CreatorProgram, CreatorProgramChallenge, CreatorProgramCriterion, CreatorProgramLevel, CreatorProgramLevelCategory } from "@/lib/types";
 
 const SOURCES = ["coupon_orders", "coupon_amount", "engagement", "views", "cpm", "manual"] as const;
 const DIRECTIONS = ["higher", "lower"] as const;
@@ -33,6 +36,24 @@ function emptyCriterion(): CriterionDraft {
   };
 }
 
+type CategoryDraft = {
+  name: string;
+  description: string;
+  briefing: string;
+};
+
+function emptyCategory(): CategoryDraft {
+  return { name: "", description: "", briefing: "" };
+}
+
+function draftFromCategory(category: CreatorProgramLevelCategory): CategoryDraft {
+  return {
+    name: category.name,
+    description: category.description || "",
+    briefing: category.briefing || "",
+  };
+}
+
 function draftFromCriterion(criterion: CreatorProgramCriterion): CriterionDraft {
   return {
     name: criterion.name,
@@ -54,6 +75,12 @@ export function CreatorProgramLevelsEditor({
 }) {
   const { t } = useTranslation("app");
   const { t: tc } = useTranslation("common");
+  const user = useAuth();
+  const [companies, setCompanies] = useState<Company[]>([]);
+  const [challengeTarget, setChallengeTarget] = useState<{
+    level: CreatorProgramLevel;
+    category?: CreatorProgramLevelCategory | null;
+  } | null>(null);
   const [levelName, setLevelName] = useState("");
   const [levelDescription, setLevelDescription] = useState("");
   const [levelEntry, setLevelEntry] = useState("");
@@ -64,6 +91,8 @@ export function CreatorProgramLevelsEditor({
   const [levelDrafts, setLevelDrafts] = useState<Record<number, Partial<CreatorProgramLevel>>>({});
   const [criterionDrafts, setCriterionDrafts] = useState<Record<number, CriterionDraft>>({});
   const [newCriteria, setNewCriteria] = useState<Record<number, CriterionDraft>>({});
+  const [categoryDrafts, setCategoryDrafts] = useState<Record<number, CategoryDraft>>({});
+  const [newCategories, setNewCategories] = useState<Record<number, CategoryDraft>>({});
 
   const sourceOptions = useMemo(
     () => SOURCES.map((value) => ({ value, label: t(`creatorPrograms.criterionSources.${value}`) })),
@@ -78,8 +107,24 @@ export function CreatorProgramLevelsEditor({
     return levelDrafts[level.id]?.[key] ?? level[key];
   }
 
+  useEffect(() => {
+    api.companies().then((res) => setCompanies(res.data)).catch(() => setCompanies([]));
+  }, []);
+
   function criterionValue(criterion: CreatorProgramCriterion) {
     return criterionDrafts[criterion.id] ?? draftFromCriterion(criterion);
+  }
+
+  function categoryValue(category: CreatorProgramLevelCategory) {
+    return categoryDrafts[category.id] ?? draftFromCategory(category);
+  }
+
+  function openChallenge(level: CreatorProgramLevel, category?: CreatorProgramLevelCategory | null) {
+    if (program.status !== "published") {
+      void alertWarning(tc("alerts.incompleteTitle"), t("creatorPrograms.challengeNeedsPublish"));
+      return;
+    }
+    setChallengeTarget({ level, category: category ?? null });
   }
 
   async function onAddLevel(event: FormEvent) {
@@ -218,6 +263,75 @@ export function CreatorProgramLevelsEditor({
     }
   }
 
+  async function addCategory(level: CreatorProgramLevel) {
+    const draft = newCategories[level.id] ?? emptyCategory();
+    if (!draft.name.trim()) {
+      await alertWarning(tc("alerts.incompleteTitle"), t("creatorPrograms.categoryNameRequired"));
+      return;
+    }
+    try {
+      const res = await api.createCreatorProgramLevelCategory(program.id, level.id, {
+        name: draft.name.trim(),
+        description: draft.description.trim() || null,
+        briefing: draft.briefing.trim() || null,
+      });
+      onProgram(res.data);
+      setNewCategories((current) => ({ ...current, [level.id]: emptyCategory() }));
+      await alertSuccess(t("creatorPrograms.categoryAdded"));
+    } catch (err) {
+      await alertApiError(err);
+    }
+  }
+
+  async function saveCategory(level: CreatorProgramLevel, category: CreatorProgramLevelCategory) {
+    const draft = categoryValue(category);
+    if (!draft.name.trim()) {
+      await alertWarning(tc("alerts.incompleteTitle"), t("creatorPrograms.categoryNameRequired"));
+      return;
+    }
+    try {
+      const res = await api.updateCreatorProgramLevelCategory(program.id, level.id, category.id, {
+        name: draft.name.trim(),
+        description: draft.description.trim() || null,
+        briefing: draft.briefing.trim() || null,
+      });
+      onProgram(res.data);
+      setCategoryDrafts((current) => {
+        const next = { ...current };
+        delete next[category.id];
+        return next;
+      });
+      await alertSuccess(t("creatorPrograms.categorySaved"));
+    } catch (err) {
+      await alertApiError(err);
+    }
+  }
+
+  async function removeCategory(level: CreatorProgramLevel, category: CreatorProgramLevelCategory) {
+    const ok = await alertConfirm(t("creatorPrograms.removeCategoryTitle"), t("creatorPrograms.removeCategoryText"));
+    if (!ok) return;
+    try {
+      const res = await api.deleteCreatorProgramLevelCategory(program.id, level.id, category.id);
+      onProgram(res.data);
+    } catch (err) {
+      await alertApiError(err);
+    }
+  }
+
+  function ChallengeList({ items }: { items: CreatorProgramChallenge[] }) {
+    if (items.length === 0) return null;
+    return (
+      <ul className="mt-3 flex flex-col gap-2">
+        {items.map((challenge) => (
+          <li key={challenge.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2">
+            <span className="text-xs font-bold text-slate-800">{challenge.name}</span>
+            <Link href={`/campaigns/${challenge.id}`} className="text-xs font-bold text-brand-primary">{t("creatorPrograms.openChallenge")}</Link>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
   function CriterionFields({
     draft,
     onChange,
@@ -249,7 +363,9 @@ export function CreatorProgramLevelsEditor({
         <div className="mt-4 flex flex-col gap-4">
           {program.levels.map((level) => {
             const criteria = level.criteria ?? [];
+            const categories = level.categories ?? [];
             const newDraft = newCriteria[level.id] ?? emptyCriterion();
+            const newCategory = newCategories[level.id] ?? emptyCategory();
             return (
               <article key={level.id} className="rounded-2xl border border-slate-200 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -268,6 +384,59 @@ export function CreatorProgramLevelsEditor({
                   <input value={String(levelValue(level, "perk") ?? "")} onChange={(event) => setLevelDrafts((current) => ({ ...current, [level.id]: { ...current[level.id], perk: event.target.value } }))} placeholder={t("creatorPrograms.perkPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm md:col-span-2" />
                 </div>
                 <button type="button" className="mt-3 h-10 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white" onClick={() => void saveLevel(level)}>{t("creatorPrograms.saveLevel")}</button>
+
+                <div className="mt-5 rounded-2xl bg-slate-50 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h4 className="text-sm font-black text-slate-950">{t("creatorPrograms.levelCategoriesTitle")}</h4>
+                      <p className="mt-1 text-xs text-slate-500">{t("creatorPrograms.levelCategoriesHint")}</p>
+                    </div>
+                    <button type="button" className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white" onClick={() => openChallenge(level)}>{t("creatorPrograms.launchLevelChallenge")}</button>
+                  </div>
+                  {(level.challenges ?? []).length > 0 ? (
+                    <div className="mt-3">
+                      <p className="text-xs font-bold text-slate-600">{t("creatorPrograms.levelChallengesTitle")}</p>
+                      <ChallengeList items={level.challenges ?? []} />
+                    </div>
+                  ) : null}
+                  {categories.length === 0 ? <p className="mt-3 text-xs text-slate-500">{t("creatorPrograms.emptyLevelCategories")}</p> : null}
+                  <div className="mt-3 flex flex-col gap-3">
+                    {categories.map((category) => {
+                      const draft = categoryValue(category);
+                      return (
+                        <div key={category.id} className="rounded-xl border border-slate-200 bg-white p-3">
+                          <div className="grid gap-3">
+                            <input value={draft.name} onChange={(event) => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, name: event.target.value } }))} placeholder={t("creatorPrograms.categoryNamePh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+                            <input value={draft.description} onChange={(event) => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, description: event.target.value } }))} placeholder={t("creatorPrograms.categoryDescriptionPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+                            <textarea value={draft.briefing} onChange={(event) => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, briefing: event.target.value } }))} placeholder={t("creatorPrograms.categoryBriefingPh")} className="min-h-24 rounded-xl border border-slate-200 px-4 py-3 text-sm" />
+                          </div>
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            <button type="button" className="rounded-lg bg-brand-primary px-3 py-2 text-xs font-bold text-white" onClick={() => void saveCategory(level, category)}>{t("creatorPrograms.saveCategory")}</button>
+                            <button type="button" className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white" onClick={() => openChallenge(level, category)}>{t("creatorPrograms.launchCategoryChallenge")}</button>
+                            <button type="button" className="text-xs font-bold text-rose-700" onClick={() => void removeCategory(level, category)}>{t("creatorPrograms.removeCategory")}</button>
+                          </div>
+                          {(category.challenges ?? []).length > 0 ? (
+                            <div className="mt-3">
+                              <p className="text-xs font-bold text-slate-600">{t("creatorPrograms.categoryChallengesTitle")}</p>
+                              <ChallengeList items={category.challenges ?? []} />
+                            </div>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-4 rounded-xl border border-dashed border-slate-200 bg-white p-3">
+                    <p className="text-xs font-bold text-slate-600">{t("creatorPrograms.addCategory")}</p>
+                    <div className="mt-3 grid gap-3">
+                      <input value={newCategory.name} onChange={(event) => setNewCategories((current) => ({ ...current, [level.id]: { ...newCategory, name: event.target.value } }))} placeholder={t("creatorPrograms.categoryNamePh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+                      <input value={newCategory.description} onChange={(event) => setNewCategories((current) => ({ ...current, [level.id]: { ...newCategory, description: event.target.value } }))} placeholder={t("creatorPrograms.categoryDescriptionPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+                      <textarea value={newCategory.briefing} onChange={(event) => setNewCategories((current) => ({ ...current, [level.id]: { ...newCategory, briefing: event.target.value } }))} placeholder={t("creatorPrograms.categoryBriefingPh")} className="min-h-24 rounded-xl border border-slate-200 px-4 py-3 text-sm" />
+                    </div>
+                    <button type="button" className="mt-3 inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white" onClick={() => void addCategory(level)}>
+                      <Plus size={14} /> {t("creatorPrograms.addCategory")}
+                    </button>
+                  </div>
+                </div>
 
                 <div className="mt-5 rounded-2xl bg-slate-50 p-4">
                   <h4 className="text-sm font-black text-slate-950">{t("creatorPrograms.levelCriteriaTitle")}</h4>
@@ -318,6 +487,27 @@ export function CreatorProgramLevelsEditor({
           <Plus size={16} /> {t("creatorPrograms.addLevel")}
         </button>
       </form>
+
+      <CreateCampaignModal
+        open={Boolean(challengeTarget)}
+        onClose={() => setChallengeTarget(null)}
+        isAdmin={user.role === "admin"}
+        companies={companies}
+        defaultCompanyId={program.company_id}
+        programChallenge={challengeTarget ? {
+          programId: program.id,
+          levelId: challengeTarget.level.id,
+          levelName: challengeTarget.level.name,
+          companyId: program.company_id,
+          categoryId: challengeTarget.category?.id ?? null,
+          categoryName: challengeTarget.category?.name ?? null,
+          briefing: challengeTarget.category?.briefing ?? null,
+        } : null}
+        onCreated={() => {
+          setChallengeTarget(null);
+          api.creatorProgram(program.id).then((res) => onProgram(res.data)).catch((err) => void alertApiError(err));
+        }}
+      />
     </section>
   );
 }

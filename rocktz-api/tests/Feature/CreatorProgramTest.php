@@ -608,6 +608,134 @@ class CreatorProgramTest extends TestCase
         $this->assertSame(55, $updated['levels'][1]['criteria'][0]['weight']);
     }
 
+    public function test_level_categories_direct_briefings_and_challenges(): void
+    {
+        [$company, $user] = $this->companyUser();
+        $user->companyUser()->update(['can_publish_without_approval' => true]);
+        $ana = Creator::factory()->active()->create([
+            'invited_by_company_id' => $company->id,
+            'artistic_name' => 'Ana',
+        ]);
+        $bia = Creator::factory()->active()->create([
+            'invited_by_company_id' => $company->id,
+            'artistic_name' => 'Bia',
+        ]);
+
+        $program = $this->asUser($user)
+            ->postJson('/api/creator-programs', [
+                'template' => 'custom',
+                'name' => 'Programa categorias',
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $withLevel = $this->asUser($user)
+            ->postJson("/api/creator-programs/{$program['id']}/levels", [
+                'name' => 'Creator',
+            ])
+            ->assertCreated()
+            ->json('data');
+        $levelId = (int) $withLevel['levels'][0]['id'];
+
+        $otherLevel = $this->asUser($user)
+            ->postJson("/api/creator-programs/{$program['id']}/levels", [
+                'name' => 'Expert',
+            ])
+            ->assertCreated()
+            ->json('data');
+        $otherLevelId = (int) $otherLevel['levels'][1]['id'];
+
+        $withCategory = $this->asUser($user)
+            ->postJson("/api/creator-programs/{$program['id']}/levels/{$levelId}/categories", [
+                'name' => 'Papelaria',
+                'description' => 'Conteúdos de papelaria',
+                'briefing' => 'Mostre o planner da semana.',
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertSame('Papelaria', $withCategory['levels'][0]['categories'][0]['name']);
+        $this->assertSame('Mostre o planner da semana.', $withCategory['levels'][0]['categories'][0]['briefing']);
+        $categoryId = (int) $withCategory['levels'][0]['categories'][0]['id'];
+
+        $this->asUser($user)
+            ->postJson('/api/campaigns', [
+                'name' => 'Desafio papelaria',
+                'is_barter' => true,
+                'creator_program_level_id' => $levelId,
+                'creator_program_level_category_id' => $categoryId,
+            ])
+            ->assertStatus(422);
+
+        $this->asUser($user)
+            ->postJson("/api/creator-programs/{$program['id']}/publish")
+            ->assertOk();
+
+        $anaInvite = $this->asUser($user)
+            ->postJson("/api/creator-programs/{$program['id']}/members", [
+                'creator_id' => $ana->id,
+                'level_id' => $levelId,
+            ])
+            ->assertOk()
+            ->json('data.invites.0.id');
+        $biaInvite = $this->asUser($user)
+            ->postJson("/api/creator-programs/{$program['id']}/members", [
+                'creator_id' => $bia->id,
+                'level_id' => $otherLevelId,
+            ])
+            ->assertOk()
+            ->json('data.invites.0.id');
+        $this->asUser($ana->user)->postJson("/api/creator-program-invites/{$anaInvite}/accept")->assertOk();
+        $this->asUser($bia->user)->postJson("/api/creator-program-invites/{$biaInvite}/accept")->assertOk();
+
+        $categoryChallenge = $this->asUser($user)
+            ->postJson('/api/campaigns', [
+                'name' => 'Desafio papelaria',
+                'is_barter' => true,
+                'creator_program_level_id' => $levelId,
+                'creator_program_level_category_id' => $categoryId,
+                'briefing' => ['key_message' => 'Mostre o planner da semana.'],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.creator_program_level_id', $levelId)
+            ->assertJsonPath('data.creator_program_level_category_id', $categoryId)
+            ->assertJsonPath('data.program_level.category_name', 'Papelaria')
+            ->json('data');
+
+        $levelChallenge = $this->asUser($user)
+            ->postJson('/api/campaigns', [
+                'name' => 'Desafio do nível',
+                'is_barter' => true,
+                'creator_program_level_id' => $levelId,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.creator_program_level_category_id', null)
+            ->json('data');
+
+        $anaAvailable = collect($this->asUser($ana->user)->getJson('/api/campaigns/available')->assertOk()->json('data'))
+            ->pluck('id')
+            ->all();
+        $biaAvailable = collect($this->asUser($bia->user)->getJson('/api/campaigns/available')->assertOk()->json('data'))
+            ->pluck('id')
+            ->all();
+
+        $this->assertContains((int) $categoryChallenge['id'], $anaAvailable);
+        $this->assertContains((int) $levelChallenge['id'], $anaAvailable);
+        $this->assertNotContains((int) $categoryChallenge['id'], $biaAvailable);
+        $this->assertNotContains((int) $levelChallenge['id'], $biaAvailable);
+
+        $this->asUser($bia->user)
+            ->getJson('/api/campaigns/'.$categoryChallenge['id'])
+            ->assertForbidden();
+
+        $shown = $this->asUser($user)
+            ->getJson("/api/creator-programs/{$program['id']}")
+            ->assertOk()
+            ->json('data');
+        $this->assertSame('Desafio do nível', $shown['levels'][0]['challenges'][0]['name']);
+        $this->assertSame('Desafio papelaria', $shown['levels'][0]['categories'][0]['challenges'][0]['name']);
+    }
+
     /**
      * @return array{0: Company, 1: User}
      */

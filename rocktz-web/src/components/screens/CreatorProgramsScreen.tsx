@@ -151,26 +151,29 @@ function CreatorProgramsInner() {
       ) : null}
 
       {!isCreator ? (
-        <form noValidate onSubmit={(event) => void onCreate(event)} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-[1fr_1fr_auto]">
-          <Select2Field
-            theme="light"
-            placeholder={t("creatorPrograms.templatePh")}
-            value={template}
-            options={[
-              { value: "cricut_2027", label: t("creatorPrograms.templates.cricut_2027") },
-              { value: "custom", label: t("creatorPrograms.templates.custom") },
-            ]}
-            onChange={setTemplate}
-          />
-          <input
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder={template === "cricut_2027" ? t("creatorPrograms.nameOptional") : t("creatorPrograms.namePh")}
-            className="h-11 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-brand-primary"
-          />
-          <button type="submit" disabled={creating} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-primary px-4 text-sm font-bold text-white disabled:opacity-60">
-            <Plus size={16} /> {t("creatorPrograms.create")}
-          </button>
+        <form noValidate onSubmit={(event) => void onCreate(event)} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <p className="text-sm text-slate-500">{t("creatorPrograms.createSetupHint")}</p>
+          <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
+            <Select2Field
+              theme="light"
+              placeholder={t("creatorPrograms.templatePh")}
+              value={template}
+              options={[
+                { value: "cricut_2027", label: t("creatorPrograms.templates.cricut_2027") },
+                { value: "custom", label: t("creatorPrograms.templates.custom") },
+              ]}
+              onChange={setTemplate}
+            />
+            <input
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder={template === "cricut_2027" ? t("creatorPrograms.nameOptional") : t("creatorPrograms.namePh")}
+              className="h-11 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-brand-primary"
+            />
+            <button type="submit" disabled={creating} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-primary px-4 text-sm font-bold text-white disabled:opacity-60">
+              <Plus size={16} /> {t("creatorPrograms.create")}
+            </button>
+          </div>
         </form>
       ) : null}
 
@@ -200,7 +203,7 @@ function CreatorProgramsInner() {
                 <div className="flex flex-wrap gap-3 text-xs font-bold text-slate-500">
                   <span className="inline-flex items-center gap-1"><Users size={13} /> {t("creatorPrograms.membersCount", { count: program.members_count })}</span>
                   <span className="inline-flex items-center gap-1"><Trophy size={13} /> {t("creatorPrograms.levelsCount", { count: program.levels.length })}</span>
-                  {isCreator ? null : <span className="inline-flex items-center gap-1"><Sparkles size={13} /> {t("creatorPrograms.criteriaCount", { count: program.levels.reduce((total, level) => total + (level.criteria?.length ?? 0), 0) || program.criteria.length })}</span>}
+                  {isCreator ? null : <span className="inline-flex items-center gap-1"><Sparkles size={13} /> {t("creatorPrograms.criteriaCount", { count: program.levels.reduce<number>((total, level) => total + (level.criteria?.length ?? 0), 0) || program.criteria.length })}</span>}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Link href={isCreator ? creatorProgramPath(program.slug) : `/creator-programs/${program.id}`} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white">

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\ApplicationStatus;
 use App\Enums\ApprovalFlowType;
 use App\Enums\CampaignStatus;
+use App\Enums\CreatorProgramStatus;
 use App\Enums\PostingProfile;
 use App\Support\Geo;
 use App\Support\NetworkSize;
@@ -20,6 +21,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 #[Fillable([
     'company_id',
     'creator_group_id',
+    'creator_program_id',
+    'creator_program_level_id',
+    'creator_program_level_category_id',
     'company_landing_page_id',
     'name',
     'objective',
@@ -130,6 +134,21 @@ class Campaign extends Model
     public function level(): BelongsTo
     {
         return $this->belongsTo(CreatorGroup::class, 'creator_group_id');
+    }
+
+    public function program(): BelongsTo
+    {
+        return $this->belongsTo(CreatorProgram::class, 'creator_program_id');
+    }
+
+    public function programLevel(): BelongsTo
+    {
+        return $this->belongsTo(CreatorProgramLevel::class, 'creator_program_level_id');
+    }
+
+    public function programLevelCategory(): BelongsTo
+    {
+        return $this->belongsTo(CreatorProgramLevelCategory::class, 'creator_program_level_category_id');
     }
 
     public function landingPage(): BelongsTo
@@ -360,6 +379,29 @@ class Campaign extends Model
         return $creator->creatorGroups()->whereIn('creator_groups.id', $groupIds)->exists();
     }
 
+    public function matchesCreatorProgramLevel(?Creator $creator): bool
+    {
+        if (! $this->creator_program_level_id) {
+            return true;
+        }
+        if (! $creator) {
+            return false;
+        }
+
+        $program = $this->relationLoaded('program')
+            ? $this->program
+            : $this->program()->first();
+        if (! $program || $program->status !== CreatorProgramStatus::Published) {
+            return false;
+        }
+
+        return CreatorProgramMember::query()
+            ->where('creator_program_id', (int) $this->creator_program_id)
+            ->where('creator_id', $creator->id)
+            ->where('creator_program_level_id', (int) $this->creator_program_level_id)
+            ->exists();
+    }
+
     public function matchesCreatorNetwork(?Creator $creator): bool
     {
         if ($this->min_followers === null && $this->max_followers === null) {
@@ -459,6 +501,23 @@ class Campaign extends Model
         });
     }
 
+    public function scopeMatchingCreatorProgramLevel($query, Creator $creator)
+    {
+        return $query->where(function ($builder) use ($creator) {
+            $builder->whereNull('creator_program_level_id')
+                ->orWhere(function ($program) use ($creator) {
+                    $program->whereHas('program', fn ($row) => $row->where('status', CreatorProgramStatus::Published->value))
+                        ->whereExists(function ($members) use ($creator) {
+                            $members->selectRaw('1')
+                                ->from('creator_program_members')
+                                ->whereColumn('creator_program_members.creator_program_id', 'campaigns.creator_program_id')
+                                ->whereColumn('creator_program_members.creator_program_level_id', 'campaigns.creator_program_level_id')
+                                ->where('creator_program_members.creator_id', $creator->id);
+                        });
+                });
+        });
+    }
+
     public function scopeMatchingCreatorNetwork($query, Creator $creator)
     {
         $size = NetworkSize::of($creator->metrics);
@@ -483,6 +542,7 @@ class Campaign extends Model
                 $eligible->matchingCreatorLocation($creator)
                     ->matchingCreatorOrigin($creator)
                     ->matchingCreatorGroups($creator)
+                    ->matchingCreatorProgramLevel($creator)
                     ->matchingCreatorNetwork($creator)
                     ->matchingCreatorAge($creator);
             })->orWhereHas('campaignCreators', fn ($q) => $q->where('creator_id', $creator->id));

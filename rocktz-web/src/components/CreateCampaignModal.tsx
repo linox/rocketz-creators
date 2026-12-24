@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import {
   Camera,
   Clapperboard,
@@ -112,6 +112,7 @@ export function CreateCampaignModal({
   companies,
   defaultCompanyId,
   challengeLevel = null,
+  programChallenge = null,
   onCreated,
 }: {
   open: boolean;
@@ -120,6 +121,15 @@ export function CreateCampaignModal({
   companies: Company[];
   defaultCompanyId?: number | null;
   challengeLevel?: { id: number; name: string; companyId: number } | null;
+  programChallenge?: {
+    programId: number;
+    levelId: number;
+    levelName: string;
+    companyId: number;
+    categoryId?: number | null;
+    categoryName?: string | null;
+    briefing?: string | null;
+  } | null;
   onCreated: () => void;
 }) {
   const { t } = useTranslation("app");
@@ -191,9 +201,18 @@ export function CreateCampaignModal({
     script_file_name: "",
   });
   const [briefingScriptFile, setBriefingScriptFile] = useState<File | null>(null);
-  const activeCompanyId = challengeLevel?.companyId ?? (isAdmin ? Number(companyId) || null : defaultCompanyId);
+  const lockedChallenge = Boolean(challengeLevel || programChallenge);
+  const programChallengeName = programChallenge
+    ? [programChallenge.levelName, programChallenge.categoryName].filter(Boolean).join(" · ")
+    : "";
+  const activeCompanyId = challengeLevel?.companyId ?? programChallenge?.companyId ?? (isAdmin ? Number(companyId) || null : defaultCompanyId);
   const selectedCompany = companies.find((company) => company.id === activeCompanyId);
   const currency = moneyCurrency(selectedCompany);
+
+  useEffect(() => {
+    if (!open || !programChallenge?.briefing) return;
+    setBriefing((current) => ({ ...current, key_message: current.key_message || programChallenge.briefing || "" }));
+  }, [open, programChallenge]);
 
   if (!open) return null;
 
@@ -271,7 +290,7 @@ export function CreateCampaignModal({
       else if (tab === "entregas") goToTab("briefing");
       return;
     }
-    if (!name.trim() || (isAdmin && !companyId) || !startDate || !endDate) {
+    if (!name.trim() || (isAdmin && !companyId && !lockedChallenge) || !startDate || !endDate) {
       setTab("geral");
       await alertWarning(tc("alerts.incompleteTitle"), t("campaigns.incomplete"));
       return;
@@ -371,6 +390,11 @@ export function CreateCampaignModal({
         name: name.trim(),
         company_id: activeCompanyId,
         ...(challengeLevel ? { creator_group_id: challengeLevel.id } : {}),
+        ...(programChallenge ? {
+          creator_program_id: programChallenge.programId,
+          creator_program_level_id: programChallenge.levelId,
+          creator_program_level_category_id: programChallenge.categoryId ?? null,
+        } : {}),
         start_date: startDate,
         end_date: endDate,
         delivery_date: deliveryDate || null,
@@ -395,7 +419,7 @@ export function CreateCampaignModal({
         max_approved_creators: approvedLimit.max_approved_creators,
         restrict_to_landing: restrictToLanding,
         company_landing_page_id: restrictToLanding && landingPageId ? Number(landingPageId) : null,
-        creator_group_ids: challengeLevel ? [challengeLevel.id] : groupIds,
+        creator_group_ids: challengeLevel ? [challengeLevel.id] : programChallenge ? [] : groupIds,
         min_followers: audience.min,
         max_followers: audience.max,
         state: limitByCity ? regionState || null : null,
@@ -482,8 +506,8 @@ export function CreateCampaignModal({
       <div className="app-modal-panel relative z-10 my-auto flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-2xl">
         <div className="flex shrink-0 items-center justify-between border-b border-[#E2E8F0] bg-white p-5 sm:p-6">
           <div>
-            <h2 className="text-xl font-black text-[#0F172A]">{challengeLevel ? t("campaigns.challengeTitle") : t("campaigns.modalTitle")}</h2>
-            <p className="mt-0.5 text-xs text-[#64748B]">{challengeLevel ? t("campaigns.challengeSubtitle") : t("campaigns.modalSubtitle")}</p>
+            <h2 className="text-xl font-black text-[#0F172A]">{lockedChallenge ? t("campaigns.challengeTitle") : t("campaigns.modalTitle")}</h2>
+            <p className="mt-0.5 text-xs text-[#64748B]">{lockedChallenge ? t("campaigns.challengeSubtitle") : t("campaigns.modalSubtitle")}</p>
           </div>
           <button type="button" onClick={close} className="rounded-lg p-1 font-bold text-slate-400 hover:bg-slate-100 hover:text-slate-700">
             ✕
@@ -504,7 +528,7 @@ export function CreateCampaignModal({
                   <label className="text-[11px] font-bold tracking-wider text-[#64748B] uppercase">{t("campaigns.name")} *</label>
                   <input placeholder={t("campaigns.namePh")} className="w-full rounded-lg border border-[#E2E8F0] px-4 py-2.5 text-sm font-medium outline-none focus:border-brand-primary" value={name} onChange={(e) => setName(e.target.value)} />
                 </div>
-                {isAdmin && !challengeLevel ? (
+                {isAdmin && !lockedChallenge ? (
                   <div className="flex flex-col gap-1.5">
                     <label className="text-[11px] font-bold tracking-wider text-[#64748B] uppercase">{t("campaigns.company")} *</label>
                     <Select2Field theme="light" placeholder={t("campaigns.companyPh")} value={companyId} options={companies.map((company) => ({ value: String(company.id), label: company.name }))} onChange={(value) => {
@@ -563,7 +587,8 @@ export function CreateCampaignModal({
                   companyId={activeCompanyId}
                   groupIds={challengeLevel ? [challengeLevel.id] : groupIds}
                   onGroupIdsChange={setGroupIds}
-                  lockedLevel={challengeLevel}
+                  lockedLevel={challengeLevel ?? (programChallenge ? { id: programChallenge.levelId, name: programChallengeName } : null)}
+                  lockedHint={programChallenge ? t("campaigns.programChallengeLocked", { name: programChallengeName }) : undefined}
                   tier={networkTier}
                   onTierChange={setNetworkTier}
                   minFollowers={minFollowers}

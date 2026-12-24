@@ -133,6 +133,43 @@ export function CreatorProgramDeliveryPanel({
           )}
         </div>
       )}
+      {(level.categories ?? []).length > 0 ? (
+        <div className="mt-5">
+          <h3 className="text-sm font-black text-slate-950">{t("creatorPrograms.levelCategoriesCreatorTitle")}</h3>
+          <div className="mt-3 flex flex-col gap-3">
+            {(level.categories ?? []).map((category) => (
+              <div key={category.id} className="rounded-2xl bg-slate-50 p-4">
+                <p className="text-sm font-black text-slate-900">{category.name}</p>
+                {category.description ? <p className="mt-1 text-xs text-slate-500">{category.description}</p> : null}
+                {category.briefing ? (
+                  <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{category.briefing}</p>
+                ) : null}
+                {(category.challenges ?? []).length > 0 ? (
+                  <ul className="mt-3 flex flex-col gap-1">
+                    {(category.challenges ?? []).map((challenge) => (
+                      <li key={challenge.id}>
+                        <Link href={`/campaigns/${challenge.id}`} className="text-xs font-bold text-brand-primary">{challenge.name}</Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {(level.challenges ?? []).length > 0 ? (
+        <div className="mt-5">
+          <h3 className="text-sm font-black text-slate-950">{t("creatorPrograms.levelChallengesCreatorTitle")}</h3>
+          <ul className="mt-3 flex flex-col gap-1">
+            {(level.challenges ?? []).map((challenge) => (
+              <li key={challenge.id}>
+                <Link href={`/campaigns/${challenge.id}`} className="text-xs font-bold text-brand-primary">{challenge.name}</Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </section>
   );
 }

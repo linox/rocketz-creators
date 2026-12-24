@@ -256,7 +256,11 @@ function CampaignCard({
                 <Users size={10} /> {campaign.approved_creators_count != null ? t("campaigns.approvedLimitProgress", { count: campaign.approved_creators_count, max: campaign.max_approved_creators }) : t("campaigns.approvedLimitBadge", { count: campaign.max_approved_creators })}
               </span>
             ) : null}
-            {(campaign.creator_groups?.length ?? 0) > 0 ? (
+            {campaign.creator_program_level_id ? (
+              <span className="flex items-center gap-1 rounded-full border border-indigo-400/40 bg-indigo-950/80 px-2 py-0.5 text-[9px] font-bold tracking-wider text-indigo-100 uppercase backdrop-blur-md">
+                <UsersRound size={10} /> {t("campaigns.programChallengeBadge", { name: [campaign.program_level?.name, campaign.program_level?.category_name].filter(Boolean).join(" · ") })}
+              </span>
+            ) : (campaign.creator_groups?.length ?? 0) > 0 ? (
               <span className="flex items-center gap-1 rounded-full border border-indigo-400/40 bg-indigo-950/80 px-2 py-0.5 text-[9px] font-bold tracking-wider text-indigo-100 uppercase backdrop-blur-md">
                 <UsersRound size={10} /> {campaign.creator_group_id ? t("campaigns.challengeBadge", { name: campaign.level?.name || campaign.creator_groups?.[0]?.name }) : campaign.creator_groups?.length === 1 ? t("campaigns.groupLimited", { name: campaign.creator_groups[0]?.name }) : t("campaigns.groupsLimited", { count: campaign.creator_groups?.length ?? 0 })}
               </span>

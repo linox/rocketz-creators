@@ -102,6 +102,7 @@ return [
     'age_validated' => 'validated age',
     'campaign_landing_restricted' => 'This campaign is available only to creators who signed up through the company’s landing page or invite.',
     'campaign_group_restricted' => 'This campaign is available only to influencers in the selected levels.',
+    'campaign_program_level_restricted' => 'This challenge is available only to creators at this program level.',
     'campaign_network_restricted' => 'This campaign is available only to influencers within the selected network size.',
     'creator_group_not_in_company' => 'The selected levels must belong to the same company as the campaign.',
     'creator_group_removed' => 'Level removed.',
@@ -332,4 +333,7 @@ return [
     'creator_program_already_member' => 'You already take part in this program.',
     'creator_program_application_title' => 'Program signup',
     'creator_program_application_message' => ':creator signed up on the :program landing.',
+    'creator_program_category_invalid' => 'Invalid category for this level.',
+    'creator_program_challenge_needs_publish' => 'Publish the program before launching a challenge.',
+    'creator_program_challenge_mixed' => 'A program challenge cannot use company levels at the same time.',
 ];

@@ -80,6 +80,11 @@ class CreatorProgram extends Model
         return $this->hasMany(CreatorProgramCriterion::class)->orderBy('creator_program_level_id')->orderBy('position')->orderBy('id');
     }
 
+    public function challenges(): HasMany
+    {
+        return $this->hasMany(Campaign::class, 'creator_program_id')->orderByDesc('id');
+    }
+
     public function members(): HasMany
     {
         return $this->hasMany(CreatorProgramMember::class);

@@ -26,6 +26,8 @@ use App\Models\Company;
 use App\Models\CompanyLandingPage;
 use App\Models\Creator;
 use App\Models\CreatorGroup;
+use App\Models\CreatorProgramLevel;
+use App\Models\CreatorProgramLevelCategory;
 use App\Services\BarterShipmentSync;
 use App\Services\CampaignDemandSync;
 use App\Services\CreatorCouponIssuer;
@@ -67,7 +69,7 @@ class CampaignController extends Controller
         $includeContent = $this->wantsInclude($request, 'content');
         $user = $request->user();
         $query = $this->scoped($request)
-            ->with(['company', 'deliverable', 'landingPage', 'creatorGroups'])
+            ->with(['company', 'deliverable', 'landingPage', 'creatorGroups', 'programLevel', 'programLevelCategory'])
             ->withCount([
                 'campaignCreators as pending_applications_count' => fn ($q) => $q->where('application_status', ApplicationStatus::Pending),
                 'campaignCreators as approved_creators_count' => fn ($q) => $q->where('application_status', ApplicationStatus::Approved),
@@ -117,7 +119,7 @@ class CampaignController extends Controller
             __('auth.creator_must_be_approved'),
         );
 
-        $with = ['company', 'briefing', 'deliverable', 'landingPage', 'creatorGroups'];
+        $with = ['company', 'briefing', 'deliverable', 'landingPage', 'creatorGroups', 'program', 'programLevel', 'programLevelCategory'];
         if ($user->role === UserRole::Creator && $user->creator) {
             $creatorId = (int) $user->creator->id;
             $with['campaignCreators'] = fn ($q) => $q->where('creator_id', $creatorId)->with('barterShipment');
@@ -164,7 +166,7 @@ class CampaignController extends Controller
         $this->assertCanView($request, $campaign);
         $campaign->load(['deliverable', 'campaignCreators']);
         $this->demands->syncCampaign($campaign);
-        $campaign->load(['company', 'briefing', 'deliverable', 'landingPage', 'creatorGroups', 'campaignCreators.creator', 'campaignCreators.barterShipment', 'campaignCreators.content', 'campaignCreators.demands']);
+        $campaign->load(['company', 'briefing', 'deliverable', 'landingPage', 'creatorGroups', 'program', 'programLevel', 'programLevelCategory', 'campaignCreators.creator', 'campaignCreators.barterShipment', 'campaignCreators.content', 'campaignCreators.demands']);
         $campaign->loadCount([
             'campaignCreators as pending_applications_count' => fn ($q) => $q->where('application_status', ApplicationStatus::Pending),
             'campaignCreators as approved_creators_count' => fn ($q) => $q->where('application_status', ApplicationStatus::Approved),
@@ -261,7 +263,7 @@ class CampaignController extends Controller
             return $campaign;
         });
 
-        $campaign->load(['company', 'briefing', 'deliverable', 'landingPage', 'creatorGroups']);
+        $campaign->load(['company', 'briefing', 'deliverable', 'landingPage', 'creatorGroups', 'program', 'programLevel', 'programLevelCategory']);
         if ($campaign->isPendingAgency()) {
             $this->notifyAgencyReview($campaign);
             $this->mail->campaignPendingAgency($campaign);
@@ -315,7 +317,7 @@ class CampaignController extends Controller
             }
         });
 
-        $campaign = $campaign->fresh()->load(['company', 'briefing', 'deliverable', 'landingPage', 'creatorGroups', 'campaignCreators.creator', 'campaignCreators.barterShipment']);
+        $campaign = $campaign->fresh()->load(['company', 'briefing', 'deliverable', 'landingPage', 'creatorGroups', 'program', 'programLevel', 'programLevelCategory', 'campaignCreators.creator', 'campaignCreators.barterShipment']);
         if ($campaign->is_barter || $wasBarter) {
             $this->barterShipments->syncCampaign($campaign);
         }
@@ -1138,6 +1140,9 @@ class CampaignController extends Controller
             'restrict_to_landing' => ['sometimes', 'boolean'],
             'company_landing_page_id' => ['sometimes', 'nullable', 'integer'],
             'creator_group_id' => ['sometimes', 'nullable', 'integer', 'exists:creator_groups,id'],
+            'creator_program_id' => ['sometimes', 'nullable', 'integer', 'exists:creator_programs,id'],
+            'creator_program_level_id' => ['sometimes', 'nullable', 'integer', 'exists:creator_program_levels,id'],
+            'creator_program_level_category_id' => ['sometimes', 'nullable', 'integer', 'exists:creator_program_level_categories,id'],
             'creator_group_ids' => ['sometimes', 'array'],
             'creator_group_ids.*' => ['integer', 'distinct', 'exists:creator_groups,id'],
             'min_followers' => ['sometimes', 'nullable', 'integer', 'min:0'],
@@ -1218,12 +1223,16 @@ class CampaignController extends Controller
 
         $data = $this->withBenefitCoupon($request, $data, $creating);
 
-        return $this->withChallengeLevel(
+        return $this->withProgramChallenge(
             $request,
-            $this->withAgencyFeeSplit(
-                $data,
-                $creating ? null : $request->route('campaign'),
-                $user,
+            $this->withChallengeLevel(
+                $request,
+                $this->withAgencyFeeSplit(
+                    $data,
+                    $creating ? null : $request->route('campaign'),
+                    $user,
+                ),
+                $creating,
             ),
             $creating,
         );
@@ -1265,6 +1274,65 @@ class CampaignController extends Controller
         );
         $data['creator_group_id'] = $group->id;
         $data['creator_group_ids'] = [$group->id];
+
+        return $data;
+    }
+
+    /**
+     * A program challenge stays on one program level, optionally on one content category.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function withProgramChallenge(Request $request, array $data, bool $creating): array
+    {
+        if (! $creating) {
+            unset($data['creator_program_id'], $data['creator_program_level_id'], $data['creator_program_level_category_id']);
+
+            return $data;
+        }
+
+        $levelId = array_key_exists('creator_program_level_id', $data) ? $data['creator_program_level_id'] : null;
+        $categoryId = array_key_exists('creator_program_level_category_id', $data) ? $data['creator_program_level_category_id'] : null;
+        if ($levelId === null && $categoryId === null) {
+            unset($data['creator_program_id'], $data['creator_program_level_id'], $data['creator_program_level_category_id']);
+
+            return $data;
+        }
+
+        abort_if(
+            ! empty($data['creator_group_id']) || ! empty($data['creator_group_ids']),
+            422,
+            __('auth.creator_program_challenge_mixed'),
+        );
+
+        $level = CreatorProgramLevel::query()->with('program')->find((int) $levelId);
+        $companyId = (int) ($data['company_id'] ?? 0);
+        abort_unless(
+            $level && (int) $level->program?->company_id === $companyId,
+            422,
+            __('auth.creator_program_level_invalid'),
+        );
+        abort_unless(
+            $level->program?->status === \App\Enums\CreatorProgramStatus::Published,
+            422,
+            __('auth.creator_program_challenge_needs_publish'),
+        );
+
+        $category = null;
+        if ($categoryId) {
+            $category = CreatorProgramLevelCategory::query()->find((int) $categoryId);
+            abort_unless(
+                $category && (int) $category->creator_program_level_id === (int) $level->id,
+                422,
+                __('auth.creator_program_category_invalid'),
+            );
+        }
+
+        $data['creator_program_id'] = (int) $level->creator_program_id;
+        $data['creator_program_level_id'] = (int) $level->id;
+        $data['creator_program_level_category_id'] = $category?->id;
+        unset($data['creator_group_id'], $data['creator_group_ids']);
 
         return $data;
     }
@@ -1444,6 +1512,7 @@ class CampaignController extends Controller
     private function assertCreatorAudience(Campaign $campaign, Creator $creator): void
     {
         abort_unless($campaign->matchesCreatorGroups($creator), 403, __('auth.campaign_group_restricted'));
+        abort_unless($campaign->matchesCreatorProgramLevel($creator), 403, __('auth.campaign_program_level_restricted'));
         abort_unless($campaign->matchesCreatorNetwork($creator), 403, __('auth.campaign_network_restricted'));
     }
 

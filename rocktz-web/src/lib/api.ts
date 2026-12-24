@@ -143,6 +143,12 @@ export const api = {
     laravelFetch<Item<CreatorProgram>>(`/creator-programs/${id}/levels/${levelId}`, { method: "PATCH", body: JSON.stringify(body) }),
   deleteCreatorProgramLevel: (id: number, levelId: number) =>
     laravelFetch<Item<CreatorProgram>>(`/creator-programs/${id}/levels/${levelId}`, { method: "DELETE" }),
+  createCreatorProgramLevelCategory: (id: number, levelId: number, body: unknown) =>
+    laravelFetch<Item<CreatorProgram>>(`/creator-programs/${id}/levels/${levelId}/categories`, { method: "POST", body: JSON.stringify(body) }),
+  updateCreatorProgramLevelCategory: (id: number, levelId: number, categoryId: number, body: unknown) =>
+    laravelFetch<Item<CreatorProgram>>(`/creator-programs/${id}/levels/${levelId}/categories/${categoryId}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deleteCreatorProgramLevelCategory: (id: number, levelId: number, categoryId: number) =>
+    laravelFetch<Item<CreatorProgram>>(`/creator-programs/${id}/levels/${levelId}/categories/${categoryId}`, { method: "DELETE" }),
   createCreatorProgramCriterion: (id: number, body: unknown) =>
     laravelFetch<Item<CreatorProgram>>(`/creator-programs/${id}/criteria`, { method: "POST", body: JSON.stringify(body) }),
   updateCreatorProgramCriterion: (id: number, criterionId: number, body: unknown) =>

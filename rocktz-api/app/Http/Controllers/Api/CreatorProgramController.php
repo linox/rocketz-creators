@@ -11,6 +11,7 @@ use App\Models\CreatorProgram;
 use App\Models\CreatorProgramContent;
 use App\Models\CreatorProgramCriterion;
 use App\Models\CreatorProgramLevel;
+use App\Models\CreatorProgramLevelCategory;
 use App\Models\CreatorProgramInvite;
 use App\Models\CreatorProgramMember;
 use App\Models\CreatorProgramMetric;
@@ -197,6 +198,37 @@ class CreatorProgramController extends Controller
         $this->assertCanManage($request, $creatorProgram);
         abort_unless((int) $level->creator_program_id === (int) $creatorProgram->id, 404);
         $level->delete();
+
+        return response()->json(['data' => $this->programs->present($creatorProgram->fresh(), true)]);
+    }
+
+    public function storeCategory(Request $request, CreatorProgram $creatorProgram, CreatorProgramLevel $level): JsonResponse
+    {
+        $this->assertCanManage($request, $creatorProgram);
+        abort_unless((int) $level->creator_program_id === (int) $creatorProgram->id, 404);
+        $data = $request->validate($this->categoryRules(true));
+        $this->programs->saveCategory($creatorProgram, $level, $data);
+
+        return response()->json(['data' => $this->programs->present($creatorProgram->fresh(), true)], 201);
+    }
+
+    public function updateCategory(Request $request, CreatorProgram $creatorProgram, CreatorProgramLevel $level, CreatorProgramLevelCategory $category): JsonResponse
+    {
+        $this->assertCanManage($request, $creatorProgram);
+        abort_unless((int) $level->creator_program_id === (int) $creatorProgram->id, 404);
+        abort_unless((int) $category->creator_program_level_id === (int) $level->id, 404);
+        $data = $request->validate($this->categoryRules(false));
+        $this->programs->saveCategory($creatorProgram, $level, $data, $category);
+
+        return response()->json(['data' => $this->programs->present($creatorProgram->fresh(), true)]);
+    }
+
+    public function destroyCategory(Request $request, CreatorProgram $creatorProgram, CreatorProgramLevel $level, CreatorProgramLevelCategory $category): JsonResponse
+    {
+        $this->assertCanManage($request, $creatorProgram);
+        abort_unless((int) $level->creator_program_id === (int) $creatorProgram->id, 404);
+        abort_unless((int) $category->creator_program_level_id === (int) $level->id, 404);
+        $category->delete();
 
         return response()->json(['data' => $this->programs->present($creatorProgram->fresh(), true)]);
     }
@@ -550,6 +582,19 @@ class CreatorProgramController extends Controller
             'recurring_contract_id' => ['nullable', 'integer', 'exists:recurring_contracts,id'],
             'monthly_quota' => ['nullable', 'integer', 'min:0', 'max:100'],
             'hashtags' => ['nullable'],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function categoryRules(bool $creating): array
+    {
+        return [
+            'name' => [$creating ? 'required' : 'sometimes', 'required', 'string', 'max:80'],
+            'description' => ['nullable', 'string', 'max:500'],
+            'briefing' => ['nullable', 'string', 'max:10000'],
+            'position' => ['nullable', 'integer', 'min:1', 'max:100'],
         ];
     }
 

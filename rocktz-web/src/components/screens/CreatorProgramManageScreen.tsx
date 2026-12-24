@@ -19,6 +19,9 @@ import { numericIdFromBrowser } from "@/lib/route-id";
 import { useAuth } from "@/lib/use-auth";
 import type { CreatorProgram, CreatorProgramInviteCandidate, RecurringContract } from "@/lib/types";
 
+type SetupStep = "visual" | "levels" | "delivery" | "landing" | "review";
+type ManageTab = "overview" | "people" | "metrics" | "setup";
+
 function ImageField({ label, value, onChange }: { label: string; value: string; onChange: (url: string) => void }) {
   const { t } = useTranslation("app");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -85,6 +88,8 @@ function ManageInner() {
   const [syncing, setSyncing] = useState(false);
   const [levelHashtags, setLevelHashtags] = useState<Record<number, string>>({});
   const [contracts, setContracts] = useState<RecurringContract[]>([]);
+  const [setupStep, setSetupStep] = useState<SetupStep>("visual");
+  const [manageTab, setManageTab] = useState<ManageTab>("overview");
 
   useEffect(() => {
     if (user.role === "creator") {
@@ -117,22 +122,27 @@ function ManageInner() {
   }
 
   async function persist(next: Partial<CreatorProgram>) {
-    if (!program) return;
+    if (!program) return false;
     setSaving(true);
     try {
       const res = await api.updateCreatorProgram(program.id, next);
       applyProgram(res.data);
+      return true;
     } catch (err) {
       await alertApiError(err);
+      return false;
     } finally {
       setSaving(false);
     }
   }
 
-  async function onSaveIdentity(event: FormEvent) {
-    event.preventDefault();
-    if (!program) return;
-    await persist({
+  async function saveIdentity(showAlert: boolean) {
+    if (!program) return false;
+    if (!program.name.trim()) {
+      await alertWarning(tc("alerts.incompleteTitle"), t("creatorPrograms.nameRequired"));
+      return false;
+    }
+    const ok = await persist({
       name: program.name,
       slug: program.slug,
       subtitle: program.subtitle,
@@ -143,11 +153,114 @@ function ManageInner() {
       button_color: program.button_color,
       background_color: program.background_color,
     });
-    await alertSuccess(t("creatorPrograms.saved"));
+    if (ok && showAlert) await alertSuccess(t("creatorPrograms.saved"));
+    return ok;
+  }
+
+  async function onSaveIdentity(event: FormEvent) {
+    event.preventDefault();
+    await saveIdentity(true);
   }
 
   if (!program) {
     return <p className="text-sm text-slate-500">{t("creatorPrograms.loading")}</p>;
+  }
+
+  const isAdmin = user.role === "admin";
+  const isDraft = program.status !== "published";
+  const setupSteps: SetupStep[] = isDraft
+    ? (isAdmin ? ["visual", "levels", "delivery", "landing", "review"] : ["visual", "levels", "delivery", "review"])
+    : (isAdmin ? ["visual", "levels", "delivery", "landing"] : ["visual", "levels", "delivery"]);
+  const setupIndex = Math.max(0, setupSteps.indexOf(setupStep));
+  const showSetup = isDraft || manageTab === "setup";
+  const showVisual = showSetup && setupStep === "visual";
+  const showLevels = showSetup && setupStep === "levels";
+  const showDelivery = showSetup && setupStep === "delivery";
+  const showLanding = showSetup && setupStep === "landing" && isAdmin;
+  const showReview = isDraft && setupStep === "review";
+  const showOverview = !isDraft && manageTab === "overview";
+  const showPeople = !isDraft && manageTab === "people";
+  const showMetrics = !isDraft && manageTab === "metrics";
+  const criteriaCount = program.levels.reduce((total, level) => total + (level.criteria?.length ?? 0), 0);
+
+  async function publishProgram() {
+    if (!program) return;
+    if (program.levels.length === 0) {
+      await alertWarning(tc("alerts.incompleteTitle"), t("creatorPrograms.levelsRequired"));
+      setSetupStep("levels");
+      return;
+    }
+    try {
+      const res = await api.publishCreatorProgram(program.id);
+      applyProgram(res.data);
+      setManageTab("overview");
+      await alertSuccess(t("creatorPrograms.published"));
+    } catch (err) {
+      await alertApiError(err);
+    }
+  }
+
+  async function goNext() {
+    if (setupStep === "visual") {
+      const ok = await saveIdentity(false);
+      if (!ok) return;
+    }
+    if (setupStep === "levels" && (program?.levels.length ?? 0) === 0) {
+      await alertWarning(tc("alerts.incompleteTitle"), t("creatorPrograms.levelsRequired"));
+      return;
+    }
+    const next = setupSteps[setupIndex + 1];
+    if (next) {
+      setSetupStep(next);
+      return;
+    }
+    if (!isDraft) setManageTab("overview");
+  }
+
+  function goBack() {
+    const prev = setupSteps[setupIndex - 1];
+    if (prev) {
+      setSetupStep(prev);
+      return;
+    }
+    if (!isDraft) {
+      setManageTab("overview");
+      return;
+    }
+    router.push("/creator-programs");
+  }
+
+  async function syncHashtags() {
+    if (!program) return;
+    const linksLevels = program.levels.filter((level) => level.delivery_mode !== "recurring");
+    const hasTags = linksLevels.some((level) => (levelHashtags[level.id] ?? "").trim() || (level.hashtags ?? []).length > 0);
+    if (!hasTags) {
+      await alertWarning(tc("alerts.incompleteTitle"), t("creatorPrograms.hashtagsRequired"));
+      return;
+    }
+    setSyncing(true);
+    try {
+      for (const level of linksLevels) {
+        const value = (levelHashtags[level.id] ?? "").trim();
+        const current = (level.hashtags ?? []).map((tag) => `#${tag}`).join(" ");
+        if (value !== current) {
+          const saved = await api.updateCreatorProgramLevel(program.id, level.id, {
+            name: level.name,
+            delivery_mode: "links",
+            monthly_quota: level.monthly_quota,
+            hashtags: value,
+          });
+          applyProgram(saved.data);
+        }
+      }
+      const res = await api.syncCreatorProgramHashtags(program.id);
+      if (res.data) applyProgram(res.data);
+      await alertSuccess(t("creatorPrograms.syncHashtagsDone", { count: res.sync?.found ?? 0 }));
+    } catch (err) {
+      await alertApiError(err);
+    } finally {
+      setSyncing(false);
+    }
   }
 
   return (
@@ -163,21 +276,12 @@ function ManageInner() {
           {program.landing_status === "published" ? (
             <Link href={creatorProgramLandingPath(program.slug)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700">{t("creatorPrograms.openLanding")}</Link>
           ) : null}
-          {program.status !== "published" ? (
-            <button type="button" className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white" onClick={async () => {
-              try {
-                const res = await api.publishCreatorProgram(program.id);
-                applyProgram(res.data);
-                await alertSuccess(t("creatorPrograms.published"));
-              } catch (err) {
-                await alertApiError(err);
-              }
-            }}>{t("creatorPrograms.publish")}</button>
-          ) : (
+          {isDraft ? null : (
             <button type="button" className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700" onClick={async () => {
               try {
                 const res = await api.disableCreatorProgram(program.id);
                 applyProgram(res.data);
+                setSetupStep("visual");
               } catch (err) {
                 await alertApiError(err);
               }
@@ -186,6 +290,62 @@ function ManageInner() {
         </div>
       </header>
 
+      {isDraft ? (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <p className="text-xs font-bold tracking-wider text-slate-400 uppercase">{t("creatorPrograms.setupProgress", { current: setupIndex + 1, total: setupSteps.length })}</p>
+          <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.setupHint")}</p>
+          <div className="mt-4 flex gap-2 overflow-x-auto">
+            {setupSteps.map((step, index) => (
+              <button
+                key={step}
+                type="button"
+                onClick={() => setSetupStep(step)}
+                className={`min-w-24 flex-1 rounded-xl px-3 py-2 text-left text-xs font-bold ${setupStep === step ? "bg-brand-primary text-white" : index < setupIndex ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-500"}`}
+              >
+                {index + 1}. {t(`creatorPrograms.setupSteps.${step}`)}
+              </button>
+            ))}
+          </div>
+          <p className="mt-3 text-sm text-slate-600">{t(`creatorPrograms.setupStepHints.${setupStep}`)}</p>
+        </section>
+      ) : (
+        <div className="flex gap-2 overflow-x-auto">
+          {(["overview", "people", "metrics", "setup"] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => {
+                setManageTab(tab);
+                if (tab === "setup") setSetupStep("visual");
+              }}
+              className={`rounded-xl px-4 py-2 text-xs font-bold ${manageTab === tab ? "bg-slate-900 text-white" : "border border-slate-200 bg-white text-slate-700"}`}
+            >
+              {t(`creatorPrograms.manageTabs.${tab}`)}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {!isDraft && manageTab === "setup" ? (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <p className="text-xs font-bold tracking-wider text-slate-400 uppercase">{t("creatorPrograms.setupProgress", { current: setupIndex + 1, total: setupSteps.length })}</p>
+          <div className="mt-4 flex gap-2 overflow-x-auto">
+            {setupSteps.map((step, index) => (
+              <button
+                key={step}
+                type="button"
+                onClick={() => setSetupStep(step)}
+                className={`min-w-24 flex-1 rounded-xl px-3 py-2 text-left text-xs font-bold ${setupStep === step ? "bg-brand-primary text-white" : "bg-slate-100 text-slate-600"}`}
+              >
+                {index + 1}. {t(`creatorPrograms.setupSteps.${step}`)}
+              </button>
+            ))}
+          </div>
+          <p className="mt-3 text-sm text-slate-600">{t(`creatorPrograms.setupStepHints.${setupStep}`)}</p>
+        </section>
+      ) : null}
+
+      {showVisual ? (
       <form noValidate onSubmit={(event) => void onSaveIdentity(event)} className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="grid gap-4 md:grid-cols-2">
           <ImageField label={t("companyLanding.fields.logo")} value={program.logo_url || ""} onChange={(url) => {
@@ -213,8 +373,9 @@ function ManageInner() {
         </div>
         <button type="submit" disabled={saving} className="h-11 w-fit rounded-xl bg-brand-primary px-4 text-sm font-bold text-white disabled:opacity-60">{t("creatorPrograms.saveLook")}</button>
       </form>
+      ) : null}
 
-      {user.role === "admin" ? (
+      {showLanding ? (
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="text-lg font-black text-slate-950">{t("creatorPrograms.landingTitle")}</h2>
           <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.landingHint")}</p>
@@ -271,7 +432,9 @@ function ManageInner() {
             </div>
           </form>
         </section>
-      ) : program.landing_status === "published" ? (
+      ) : null}
+
+      {showOverview && program.landing_status === "published" && user.role !== "admin" ? (
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="text-lg font-black text-slate-950">{t("creatorPrograms.landingTitle")}</h2>
           <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.landingCompanyHint")}</p>
@@ -279,8 +442,9 @@ function ManageInner() {
         </section>
       ) : null}
 
-      <CreatorProgramLevelsEditor program={program} onProgram={applyProgram} />
+      {showLevels ? <CreatorProgramLevelsEditor program={program} onProgram={applyProgram} /> : null}
 
+      {showPeople ? (
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="text-lg font-black text-slate-950">{t("creatorPrograms.participants")}</h2>
         <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.inviteHint")}</p>
@@ -424,7 +588,9 @@ function ManageInner() {
           ))}
         </ul>
       </section>
+      ) : null}
 
+      {showMetrics ? (
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="text-lg font-black text-slate-950">{t("creatorPrograms.metricsTitle")}</h2>
         <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.metricsHint")}</p>
@@ -466,7 +632,9 @@ function ManageInner() {
           <button type="submit" className="h-11 w-fit rounded-xl bg-brand-primary px-4 text-sm font-bold text-white">{t("creatorPrograms.saveMetrics")}</button>
         </form>
       </section>
+      ) : null}
 
+      {showDelivery ? (
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="text-lg font-black text-slate-950">{t("creatorPrograms.levelDelivery")}</h2>
         <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.levelDeliveryHint")}</p>
@@ -579,45 +747,31 @@ function ManageInner() {
             type="button"
             disabled={syncing}
             className="h-11 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white disabled:opacity-60"
-            onClick={async () => {
-              const linksLevels = program.levels.filter((level) => level.delivery_mode !== "recurring");
-              const hasTags = linksLevels.some((level) => (levelHashtags[level.id] ?? "").trim() || (level.hashtags ?? []).length > 0);
-              if (!hasTags) {
-                await alertWarning(tc("alerts.incompleteTitle"), t("creatorPrograms.hashtagsRequired"));
-                return;
-              }
-              setSyncing(true);
-              try {
-                for (const level of linksLevels) {
-                  const value = (levelHashtags[level.id] ?? "").trim();
-                  const current = (level.hashtags ?? []).map((tag) => `#${tag}`).join(" ");
-                  if (value !== current) {
-                    const saved = await api.updateCreatorProgramLevel(program.id, level.id, {
-                      name: level.name,
-                      delivery_mode: "links",
-                      monthly_quota: level.monthly_quota,
-                      hashtags: value,
-                    });
-                    applyProgram(saved.data);
-                  }
-                }
-                const res = await api.syncCreatorProgramHashtags(program.id);
-                if (res.data) applyProgram(res.data);
-                await alertSuccess(t("creatorPrograms.syncHashtagsDone", { count: res.sync?.found ?? 0 }));
-              } catch (err) {
-                await alertApiError(err);
-              } finally {
-                setSyncing(false);
-              }
-            }}
+            onClick={() => void syncHashtags()}
           >
             {t("creatorPrograms.syncHashtags")}
           </button>
         </div>
       </section>
+      ) : null}
 
-      <CreatorProgramAdminMetrics program={program} onProgram={applyProgram} />
+      {showMetrics ? (
+        <>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              disabled={syncing}
+              className="h-11 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white disabled:opacity-60"
+              onClick={() => void syncHashtags()}
+            >
+              {t("creatorPrograms.syncHashtags")}
+            </button>
+          </div>
+          <CreatorProgramAdminMetrics program={program} onProgram={applyProgram} />
+        </>
+      ) : null}
 
+      {showDelivery ? (
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="text-lg font-black text-slate-950">{t("creatorPrograms.levelColors")}</h2>
         <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.levelColorsHint")}</p>
@@ -649,8 +803,34 @@ function ManageInner() {
           ))}
         </div>
       </section>
+      ) : null}
 
-      <CreatorProgramBoard program={program} showLevelCounts showCriteria />
+      {showReview ? (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-lg font-black text-slate-950">{t("creatorPrograms.reviewTitle")}</h2>
+          <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.reviewHint")}</p>
+          <div className="mt-4 grid gap-3 md:grid-cols-2">
+            <p className="rounded-xl bg-slate-50 p-4 text-sm font-bold text-slate-700">{t("creatorPrograms.reviewLevels", { count: program.levels.length })}</p>
+            <p className="rounded-xl bg-slate-50 p-4 text-sm font-bold text-slate-700">{t("creatorPrograms.reviewCriteria", { count: criteriaCount })}</p>
+          </div>
+          <button type="button" className="mt-4 h-11 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white" onClick={() => void publishProgram()}>{t("creatorPrograms.publish")}</button>
+        </section>
+      ) : null}
+
+      {showOverview || showReview ? <CreatorProgramBoard program={program} showLevelCounts showCriteria /> : null}
+
+      {showSetup && setupStep !== "review" ? (
+        <div className="flex flex-wrap justify-between gap-3">
+          <button type="button" onClick={goBack} className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700">{tc("back")}</button>
+          <button type="button" disabled={saving} onClick={() => void goNext()} className="h-11 rounded-xl bg-brand-primary px-4 text-sm font-bold text-white disabled:opacity-60">{tc("next")}</button>
+        </div>
+      ) : null}
+
+      {showReview ? (
+        <div className="flex flex-wrap justify-between gap-3">
+          <button type="button" onClick={goBack} className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700">{tc("back")}</button>
+        </div>
+      ) : null}
     </div>
   );
 }

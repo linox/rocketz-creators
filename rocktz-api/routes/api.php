@@ -213,6 +213,9 @@ Route::middleware(['auth:sanctum', 'actor', 'activity', ThrottleApiTraffic::clas
         Route::post('creator-programs/{creatorProgram}/levels', [CreatorProgramController::class, 'storeLevel']);
         Route::patch('creator-programs/{creatorProgram}/levels/{level}', [CreatorProgramController::class, 'updateLevel']);
         Route::delete('creator-programs/{creatorProgram}/levels/{level}', [CreatorProgramController::class, 'destroyLevel']);
+        Route::post('creator-programs/{creatorProgram}/levels/{level}/categories', [CreatorProgramController::class, 'storeCategory']);
+        Route::patch('creator-programs/{creatorProgram}/levels/{level}/categories/{category}', [CreatorProgramController::class, 'updateCategory']);
+        Route::delete('creator-programs/{creatorProgram}/levels/{level}/categories/{category}', [CreatorProgramController::class, 'destroyCategory']);
         Route::post('creator-programs/{creatorProgram}/criteria', [CreatorProgramController::class, 'storeCriterion']);
         Route::patch('creator-programs/{creatorProgram}/criteria/{criterion}', [CreatorProgramController::class, 'updateCriterion']);
         Route::delete('creator-programs/{creatorProgram}/criteria/{criterion}', [CreatorProgramController::class, 'destroyCriterion']);
