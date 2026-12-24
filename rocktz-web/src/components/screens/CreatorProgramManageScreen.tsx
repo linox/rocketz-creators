@@ -9,6 +9,7 @@ import { AuthenticatedShell } from "@/components/AuthenticatedShell";
 import { CreatorProgramAdminMetrics } from "@/components/CreatorProgramAdminMetrics";
 import { CreatorProgramBoard } from "@/components/CreatorProgramBoard";
 import { CreatorProgramLevelRoster } from "@/components/CreatorProgramLevelRoster";
+import { CreatorProgramLevelsEditor } from "@/components/CreatorProgramLevelsEditor";
 import { Select2Field } from "@/components/Select2Field";
 import { api } from "@/lib/api";
 import { alertApiError, alertConfirm, alertSuccess, alertWarning } from "@/lib/alerts";
@@ -105,6 +106,8 @@ function ManageInner() {
   }, [program?.id, program?.members.length, program?.invites?.length]);
 
   const memberIds = useMemo(() => new Set((program?.members ?? []).map((row) => row.creator_id)), [program]);
+  const metricMember = program?.members.find((member) => String(member.creator_id) === metricCreatorId);
+  const metricCriteria = program?.levels.find((level) => level.id === metricMember?.level_id)?.criteria ?? [];
   const openInviteIds = useMemo(() => new Set((program?.invites ?? []).filter((invite) => invite.status === "pending" || invite.status === "negotiating").map((invite) => invite.creator_id)), [program]);
   const available = pool.filter((creator) => !memberIds.has(creator.id) && !openInviteIds.has(creator.id));
 
@@ -276,6 +279,8 @@ function ManageInner() {
         </section>
       ) : null}
 
+      <CreatorProgramLevelsEditor program={program} onProgram={applyProgram} />
+
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="text-lg font-black text-slate-950">{t("creatorPrograms.participants")}</h2>
         <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.inviteHint")}</p>
@@ -429,7 +434,7 @@ function ManageInner() {
             await alertWarning(tc("alerts.incompleteTitle"), t("creatorPrograms.pickCreator"));
             return;
           }
-          const entries = program.criteria
+          const entries = metricCriteria
             .map((criterion) => ({ criterion_id: criterion.id, month: metricMonth, value: Number(metricValues[criterion.id] || "") }))
             .filter((entry) => Number.isFinite(entry.value) && metricValues[entry.criterion_id] !== "");
           if (entries.length === 0) {
@@ -449,7 +454,9 @@ function ManageInner() {
             <input type="month" value={metricMonth} onChange={(event) => setMetricMonth(event.target.value)} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
           </div>
           <div className="grid gap-3 md:grid-cols-2">
-            {program.criteria.map((criterion) => (
+            {metricCreatorId && metricCriteria.length === 0 ? (
+              <p className="text-sm text-slate-500 md:col-span-2">{t("creatorPrograms.metricsNeedLevelCriteria")}</p>
+            ) : metricCriteria.map((criterion) => (
               <label key={criterion.id} className="text-xs font-bold text-slate-600">
                 {criterion.name}
                 <input value={metricValues[criterion.id] || ""} onChange={(event) => setMetricValues((current) => ({ ...current, [criterion.id]: event.target.value }))} className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-4 text-sm" />

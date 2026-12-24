@@ -138,23 +138,22 @@ class CreatorProgramSeeder extends Seeder
         $liaMember->forceFill(['joined_at' => $joined])->save();
         $ninaMember->forceFill(['joined_at' => $joined])->save();
 
-        $criteria = $program->criteria()->get()->keyBy('key');
         foreach ([now()->subMonths(2), now()->subMonth(), now()] as $monthDate) {
             $month = $monthDate->format('Y-m');
-            $this->seedMetrics($programs, $program, $ana, $criteria, $month, [
+            $this->seedMetrics($programs, $program, $ana, $this->criteriaForCreator($program, $ana), $month, [
                 'sales' => 5,
                 'engagement' => 5.2,
                 'cpm' => 42,
                 'views' => 36000,
             ]);
-            $this->seedMetrics($programs, $program, $lia, $criteria, $month, [
+            $this->seedMetrics($programs, $program, $lia, $this->criteriaForCreator($program, $lia), $month, [
                 'sales' => 3,
                 'engagement' => 4.1,
                 'cpm' => 51,
                 'views' => 28000,
             ]);
         }
-        $this->seedMetrics($programs, $program, $nina, $criteria, now()->format('Y-m'), [
+        $this->seedMetrics($programs, $program, $nina, $this->criteriaForCreator($program, $nina), now()->format('Y-m'), [
             'sales' => 1,
             'engagement' => 3.4,
             'cpm' => 70,
@@ -177,6 +176,19 @@ class CreatorProgramSeeder extends Seeder
             'invited_by_company_id' => $company->id,
             'photo_url' => 'https://i.pravatar.cc/400?u='.$email,
         ]);
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<string, CreatorProgramCriterion>
+     */
+    private function criteriaForCreator(CreatorProgram $program, Creator $creator)
+    {
+        $levelId = $program->members()->where('creator_id', $creator->id)->value('creator_program_level_id');
+
+        return $program->criteria()
+            ->when($levelId, fn ($query) => $query->where('creator_program_level_id', $levelId))
+            ->get()
+            ->keyBy('key');
     }
 
     /**

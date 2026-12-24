@@ -217,7 +217,7 @@ class CreatorProgramController extends Controller
         $data = $request->validate($this->criterionRules(false));
         $this->programs->saveCriterion($creatorProgram, [...$criterion->only([
             'key', 'name', 'description', 'source', 'direction', 'target', 'weight', 'unit', 'position',
-        ]), ...$data], $criterion);
+        ]), 'level_id' => $criterion->creator_program_level_id, ...$data], $criterion);
 
         return response()->json(['data' => $this->programs->present($creatorProgram->fresh(), true)]);
     }
@@ -467,6 +467,20 @@ class CreatorProgramController extends Controller
     private function withoutCriteria(array $payload): array
     {
         $payload['criteria'] = [];
+        if (isset($payload['levels'])) {
+            $levels = $payload['levels'] instanceof \Illuminate\Support\Collection
+                ? $payload['levels']->all()
+                : $payload['levels'];
+            if (is_array($levels)) {
+                $payload['levels'] = array_map(function ($level) {
+                    if (is_array($level)) {
+                        $level['criteria'] = [];
+                    }
+
+                    return $level;
+                }, $levels);
+            }
+        }
         foreach (['ranking', 'members'] as $key) {
             if (! isset($payload[$key])) {
                 continue;
@@ -612,6 +626,7 @@ class CreatorProgramController extends Controller
     {
         return [
             'key' => ['nullable', 'string', 'max:40'],
+            'level_id' => [$creating ? 'required' : 'sometimes', 'integer'],
             'name' => [$creating ? 'required' : 'sometimes', 'required', 'string', 'max:80'],
             'description' => ['nullable', 'string', 'max:255'],
             'source' => [$creating ? 'required' : 'sometimes', 'string', Rule::in(['coupon_orders', 'coupon_amount', 'engagement', 'views', 'cpm', 'manual'])],

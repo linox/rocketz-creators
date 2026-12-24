@@ -77,7 +77,7 @@ class CreatorProgramService
                 $this->applyTemplate($program, $template);
             }
 
-            return $program->fresh(['levels', 'criteria', 'company']) ?? $program;
+            return $program->fresh(['levels.criteria', 'criteria', 'company']) ?? $program;
         });
     }
 
@@ -180,7 +180,41 @@ class CreatorProgramService
         $payload = [...$payload, ...$this->deliveryPayload($program, $data, null)];
         $payload['hashtags'] = \App\Support\ProgramHashtags::parse($data['hashtags'] ?? []);
 
-        return CreatorProgramLevel::query()->create($payload);
+        $created = CreatorProgramLevel::query()->create($payload);
+        if (($data['copy_criteria'] ?? true) !== false) {
+            $this->copyCriteriaFromPreviousLevel($program, $created);
+        }
+
+        return $created->fresh(['criteria', 'recurringContract']) ?? $created;
+    }
+
+    private function copyCriteriaFromPreviousLevel(CreatorProgram $program, CreatorProgramLevel $level): void
+    {
+        $source = $program->levels()
+            ->reorder()
+            ->where('id', '!=', $level->id)
+            ->orderByDesc('position')
+            ->orderByDesc('id')
+            ->first();
+        if (! $source) {
+            return;
+        }
+
+        foreach ($source->criteria as $criterion) {
+            CreatorProgramCriterion::query()->create([
+                'creator_program_id' => $program->id,
+                'creator_program_level_id' => $level->id,
+                'key' => $criterion->key,
+                'name' => $criterion->name,
+                'description' => $criterion->description,
+                'source' => $criterion->source,
+                'direction' => $criterion->direction,
+                'target' => $criterion->target,
+                'weight' => $criterion->weight,
+                'unit' => $criterion->unit,
+                'position' => $criterion->position,
+            ]);
+        }
     }
 
     /**
@@ -188,38 +222,50 @@ class CreatorProgramService
      */
     public function saveCriterion(CreatorProgram $program, array $data, ?CreatorProgramCriterion $criterion = null): CreatorProgramCriterion
     {
-        $key = CreatorProgram::normalizeSlug((string) ($data['key'] ?? $data['name'] ?? ''));
+        $levelId = (int) ($data['level_id'] ?? $criterion?->creator_program_level_id ?? 0);
+        $level = $program->levels()->whereKey($levelId)->first();
+        abort_unless($level, 422, __('auth.creator_program_level_invalid'));
+
+        $key = CreatorProgram::normalizeSlug((string) ($data['key'] ?? $data['name'] ?? $criterion?->key ?? ''));
         if ($key === '') {
             $key = 'criterio';
         }
 
         $payload = [
             'key' => $key,
-            'name' => trim((string) $data['name']),
-            'description' => filled($data['description'] ?? null) ? trim((string) $data['description']) : null,
-            'source' => (string) ($data['source'] ?? 'manual'),
-            'direction' => (string) ($data['direction'] ?? 'higher'),
-            'target' => (float) ($data['target'] ?? 0),
-            'weight' => (int) ($data['weight'] ?? 0),
-            'unit' => filled($data['unit'] ?? null) ? trim((string) $data['unit']) : null,
+            'name' => trim((string) ($data['name'] ?? $criterion?->name ?? '')),
+            'description' => array_key_exists('description', $data)
+                ? (filled($data['description']) ? trim((string) $data['description']) : null)
+                : $criterion?->description,
+            'source' => (string) ($data['source'] ?? $criterion?->source ?? 'manual'),
+            'direction' => (string) ($data['direction'] ?? $criterion?->direction ?? 'higher'),
+            'target' => (float) ($data['target'] ?? $criterion?->target ?? 0),
+            'weight' => (int) ($data['weight'] ?? $criterion?->weight ?? 0),
+            'unit' => array_key_exists('unit', $data)
+                ? (filled($data['unit']) ? trim((string) $data['unit']) : null)
+                : $criterion?->unit,
+            'creator_program_level_id' => $level->id,
         ];
 
         if ($criterion) {
             if (array_key_exists('position', $data)) {
                 $payload['position'] = (int) $data['position'];
             }
+            if (! array_key_exists('key', $data) && ! array_key_exists('name', $data)) {
+                $payload['key'] = $criterion->key;
+            }
             $criterion->fill($payload)->save();
 
             return $criterion->fresh() ?? $criterion;
         }
 
-        $exists = $program->criteria()->where('key', $key)->exists();
+        $exists = $level->criteria()->where('key', $key)->exists();
         if ($exists) {
-            $key .= '-'.($program->criteria()->count() + 1);
+            $key .= '-'.($level->criteria()->count() + 1);
             $payload['key'] = $key;
         }
         $payload['creator_program_id'] = $program->id;
-        $payload['position'] = (int) ($data['position'] ?? ((int) $program->criteria()->max('position') + 1));
+        $payload['position'] = (int) ($data['position'] ?? ((int) $level->criteria()->max('position') + 1));
 
         return CreatorProgramCriterion::query()->create($payload);
     }
@@ -602,7 +648,9 @@ class CreatorProgramService
             ->first();
         abort_unless($member, 422, __('auth.creator_program_not_member'));
 
-        $criterionIds = $program->criteria()->pluck('id')->all();
+        $levelId = (int) ($member->creator_program_level_id ?: 0);
+        abort_unless($levelId, 422, __('auth.creator_program_level_invalid'));
+        $criterionIds = $program->criteria()->where('creator_program_level_id', $levelId)->pluck('id')->all();
 
         foreach ($entries as $entry) {
             $criterionId = (int) $entry['criterion_id'];
@@ -625,7 +673,7 @@ class CreatorProgramService
      */
     public function present(CreatorProgram $program, bool $withRanking = false): array
     {
-        $program->loadMissing(['company', 'levels.recurringContract', 'criteria', 'members.creator', 'members.level', 'invites.creator', 'invites.level', 'contents.creator.landingSignups', 'applications.creator']);
+        $program->loadMissing(['company', 'levels.recurringContract', 'levels.criteria', 'criteria', 'members.creator', 'members.level', 'invites.creator', 'invites.level', 'contents.creator.landingSignups', 'applications.creator']);
         $ranking = $withRanking ? $this->scoring->ranking($program) : [];
         $byCreator = [];
         foreach ($ranking as $row) {
@@ -678,19 +726,12 @@ class CreatorProgramService
                 'monthly_quota' => (int) $level->monthly_quota,
                 'hashtags' => $level->trackingHashtags($program),
                 'members_count' => $program->members->where('creator_program_level_id', $level->id)->count(),
+                'criteria' => $level->criteria->map(fn (CreatorProgramCriterion $criterion) => $this->presentCriterion($criterion))->values(),
             ])->values(),
-            'criteria' => $program->criteria->map(fn (CreatorProgramCriterion $criterion) => [
-                'id' => $criterion->id,
-                'key' => $criterion->key,
-                'name' => $criterion->name,
-                'description' => $criterion->description,
-                'source' => $criterion->source,
-                'direction' => $criterion->direction,
-                'target' => (float) $criterion->target,
-                'weight' => (int) $criterion->weight,
-                'unit' => $criterion->unit,
-                'position' => (int) $criterion->position,
-            ])->values(),
+            'criteria' => $program->levels
+                ->flatMap(fn (CreatorProgramLevel $level) => $level->criteria)
+                ->map(fn (CreatorProgramCriterion $criterion) => $this->presentCriterion($criterion))
+                ->values(),
             'members' => $program->members->map(function (CreatorProgramMember $member) use ($byCreator, $program) {
                 $rank = $byCreator[(int) $member->creator_id] ?? null;
                 $creator = $member->creator;
@@ -739,6 +780,26 @@ class CreatorProgramService
                     'created_at' => $application->created_at?->toIso8601String(),
                 ])
                 ->values(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function presentCriterion(CreatorProgramCriterion $criterion): array
+    {
+        return [
+            'id' => $criterion->id,
+            'level_id' => $criterion->creator_program_level_id ? (int) $criterion->creator_program_level_id : null,
+            'key' => $criterion->key,
+            'name' => $criterion->name,
+            'description' => $criterion->description,
+            'source' => $criterion->source,
+            'direction' => $criterion->direction,
+            'target' => (float) $criterion->target,
+            'weight' => (int) $criterion->weight,
+            'unit' => $criterion->unit,
+            'position' => (int) $criterion->position,
         ];
     }
 
@@ -895,10 +956,10 @@ class CreatorProgramService
     private function applyTemplate(CreatorProgram $program, array $template): void
     {
         foreach (array_values($template['levels'] ?? []) as $index => $level) {
-            $this->saveLevel($program, [...$level, 'position' => $index + 1]);
-        }
-        foreach (array_values($template['criteria'] ?? []) as $index => $criterion) {
-            $this->saveCriterion($program, [...$criterion, 'position' => $index + 1]);
+            $created = $this->saveLevel($program, [...$level, 'position' => $index + 1, 'copy_criteria' => false]);
+            foreach (array_values($template['criteria'] ?? []) as $criterionIndex => $criterion) {
+                $this->saveCriterion($program, [...$criterion, 'level_id' => $created->id, 'position' => $criterionIndex + 1]);
+            }
         }
     }
 

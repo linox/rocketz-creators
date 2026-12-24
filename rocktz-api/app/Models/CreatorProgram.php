@@ -77,7 +77,7 @@ class CreatorProgram extends Model
 
     public function criteria(): HasMany
     {
-        return $this->hasMany(CreatorProgramCriterion::class)->orderBy('position')->orderBy('id');
+        return $this->hasMany(CreatorProgramCriterion::class)->orderBy('creator_program_level_id')->orderBy('position')->orderBy('id');
     }
 
     public function members(): HasMany

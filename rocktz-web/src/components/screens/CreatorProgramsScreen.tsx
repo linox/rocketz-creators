@@ -200,7 +200,7 @@ function CreatorProgramsInner() {
                 <div className="flex flex-wrap gap-3 text-xs font-bold text-slate-500">
                   <span className="inline-flex items-center gap-1"><Users size={13} /> {t("creatorPrograms.membersCount", { count: program.members_count })}</span>
                   <span className="inline-flex items-center gap-1"><Trophy size={13} /> {t("creatorPrograms.levelsCount", { count: program.levels.length })}</span>
-                  {isCreator ? null : <span className="inline-flex items-center gap-1"><Sparkles size={13} /> {t("creatorPrograms.criteriaCount", { count: program.criteria.length })}</span>}
+                  {isCreator ? null : <span className="inline-flex items-center gap-1"><Sparkles size={13} /> {t("creatorPrograms.criteriaCount", { count: program.levels.reduce((total, level) => total + (level.criteria?.length ?? 0), 0) || program.criteria.length })}</span>}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Link href={isCreator ? creatorProgramPath(program.slug) : `/creator-programs/${program.id}`} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white">

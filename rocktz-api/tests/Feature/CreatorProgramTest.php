@@ -37,14 +37,13 @@ class CreatorProgramTest extends TestCase
 
         $this->assertSame(['Inspira', 'Creator', 'Expert', 'Estrelas'], array_column($created['levels'], 'name'));
         $this->assertSame(['#0EA5E9', '#14B8A6', '#F59E0B', '#A855F7'], array_column($created['levels'], 'color'));
-        $this->assertSame([35, 30, 20, 15], array_column($created['criteria'], 'weight'));
-        $this->assertSame([3, 4, 50, 30000], array_map('intval', array_column($created['criteria'], 'target')));
+        $this->assertSame([35, 30, 20, 15], array_column($created['levels'][0]['criteria'], 'weight'));
+        $this->assertSame([3, 4, 50, 30000], array_map('intval', array_column($created['levels'][3]['criteria'], 'target')));
+        $this->assertCount(4, $created['levels'][1]['criteria']);
 
         $programId = (int) $created['id'];
-        $salesId = (int) $created['criteria'][0]['id'];
-        $engagementId = (int) $created['criteria'][1]['id'];
-        $cpmId = (int) $created['criteria'][2]['id'];
-        $viewsId = (int) $created['criteria'][3]['id'];
+        $estrelasCriteria = collect($created['levels'][3]['criteria'])->keyBy('key');
+        $creatorCriteria = collect($created['levels'][1]['criteria'])->keyBy('key');
         $estrelasId = (int) $created['levels'][3]['id'];
         $creatorLevelId = (int) $created['levels'][1]['id'];
 
@@ -75,20 +74,20 @@ class CreatorProgramTest extends TestCase
         $this->asUser($user)
             ->putJson("/api/creator-programs/{$programId}/members/{$ana->id}/metrics", [
                 'entries' => [
-                    ['criterion_id' => $salesId, 'month' => $month, 'value' => 6],
-                    ['criterion_id' => $engagementId, 'month' => $month, 'value' => 5],
-                    ['criterion_id' => $cpmId, 'month' => $month, 'value' => 40],
-                    ['criterion_id' => $viewsId, 'month' => $month, 'value' => 40000],
+                    ['criterion_id' => $estrelasCriteria['sales']['id'], 'month' => $month, 'value' => 6],
+                    ['criterion_id' => $estrelasCriteria['engagement']['id'], 'month' => $month, 'value' => 5],
+                    ['criterion_id' => $estrelasCriteria['cpm']['id'], 'month' => $month, 'value' => 40],
+                    ['criterion_id' => $estrelasCriteria['views']['id'], 'month' => $month, 'value' => 40000],
                 ],
             ])
             ->assertOk();
         $board = $this->asUser($user)
             ->putJson("/api/creator-programs/{$programId}/members/{$bia->id}/metrics", [
                 'entries' => [
-                    ['criterion_id' => $salesId, 'month' => $month, 'value' => 1],
-                    ['criterion_id' => $engagementId, 'month' => $month, 'value' => 2],
-                    ['criterion_id' => $cpmId, 'month' => $month, 'value' => 80],
-                    ['criterion_id' => $viewsId, 'month' => $month, 'value' => 10000],
+                    ['criterion_id' => $creatorCriteria['sales']['id'], 'month' => $month, 'value' => 1],
+                    ['criterion_id' => $creatorCriteria['engagement']['id'], 'month' => $month, 'value' => 2],
+                    ['criterion_id' => $creatorCriteria['cpm']['id'], 'month' => $month, 'value' => 80],
+                    ['criterion_id' => $creatorCriteria['views']['id'], 'month' => $month, 'value' => 10000],
                 ],
             ])
             ->assertOk()
@@ -111,6 +110,7 @@ class CreatorProgramTest extends TestCase
         $this->assertSame('Cricut Creatorz 2027', $public['name']);
         $this->assertCount(2, $public['ranking']);
         $this->assertSame([], $public['criteria']);
+        $this->assertSame([], $public['levels'][0]['criteria']);
         $this->assertArrayNotHasKey('criteria', $public['ranking'][0]);
 
         $viewer = $this->asUser($ana->user)
@@ -128,6 +128,7 @@ class CreatorProgramTest extends TestCase
         $this->assertSame('Cricut Creatorz 2027', $listed['name']);
         $this->assertArrayNotHasKey('invites', $listed);
         $this->assertSame([], $listed['criteria']);
+        $this->assertSame([], $listed['levels'][0]['criteria']);
         $anaMember = collect($listed['members'])->firstWhere('creator_id', $ana->id);
         $this->assertArrayNotHasKey('criteria', $anaMember);
         $this->assertSame('Estrelas', $anaMember['level_name']);
@@ -158,7 +159,7 @@ class CreatorProgramTest extends TestCase
         $board = $this->asUser($user)
             ->putJson("/api/creator-programs/{$program['id']}/members/{$creator->id}/metrics", [
                 'entries' => [
-                    ['criterion_id' => $program['criteria'][0]['id'], 'month' => $month, 'value' => 3],
+                    ['criterion_id' => $program['levels'][0]['criteria'][0]['id'], 'month' => $month, 'value' => 3],
                 ],
             ])
             ->assertOk()
@@ -213,7 +214,7 @@ class CreatorProgramTest extends TestCase
 
         foreach ([now()->subMonths(2), now()->subMonth(), now()] as $month) {
             $entries = [];
-            foreach ($program['criteria'] as $criterion) {
+            foreach ($program['levels'][1]['criteria'] as $criterion) {
                 $entries[] = [
                     'criterion_id' => $criterion['id'],
                     'month' => $month->format('Y-m'),
@@ -538,6 +539,73 @@ class CreatorProgramTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.levels.0.color', '#123456')
             ->assertJsonPath('data.levels.0.name', 'Inspira');
+    }
+
+    public function test_company_can_add_levels_and_customize_criteria_per_level(): void
+    {
+        [, $user] = $this->companyUser();
+        $program = $this->asUser($user)
+            ->postJson('/api/creator-programs', [
+                'template' => 'custom',
+                'name' => 'Programa em branco',
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertSame([], $program['levels']);
+
+        $created = $this->asUser($user)
+            ->postJson("/api/creator-programs/{$program['id']}/levels", [
+                'name' => 'Base',
+                'description' => 'Primeiro nível',
+                'delivery_mode' => 'links',
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertSame('Base', $created['levels'][0]['name']);
+        $this->assertSame([], $created['levels'][0]['criteria']);
+        $baseId = (int) $created['levels'][0]['id'];
+
+        $withCriterion = $this->asUser($user)
+            ->postJson("/api/creator-programs/{$program['id']}/criteria", [
+                'level_id' => $baseId,
+                'name' => 'Vendas',
+                'source' => 'coupon_orders',
+                'target' => 2,
+                'weight' => 40,
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertSame('Vendas', $withCriterion['levels'][0]['criteria'][0]['name']);
+        $this->assertSame(40, $withCriterion['levels'][0]['criteria'][0]['weight']);
+
+        $next = $this->asUser($user)
+            ->postJson("/api/creator-programs/{$program['id']}/levels", [
+                'name' => 'Destaque',
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertSame(['Base', 'Destaque'], array_column($next['levels'], 'name'));
+        $this->assertSame('Vendas', $next['levels'][1]['criteria'][0]['name']);
+        $this->assertNotSame($next['levels'][0]['criteria'][0]['id'], $next['levels'][1]['criteria'][0]['id']);
+
+        $updated = $this->asUser($user)
+            ->patchJson("/api/creator-programs/{$program['id']}/criteria/{$next['levels'][1]['criteria'][0]['id']}", [
+                'name' => 'Vendas do destaque',
+                'target' => 8,
+                'weight' => 55,
+            ])
+            ->assertOk()
+            ->json('data');
+
+        $this->assertSame('Vendas', $updated['levels'][0]['criteria'][0]['name']);
+        $this->assertSame(2, (int) $updated['levels'][0]['criteria'][0]['target']);
+        $this->assertSame('Vendas do destaque', $updated['levels'][1]['criteria'][0]['name']);
+        $this->assertSame(8, (int) $updated['levels'][1]['criteria'][0]['target']);
+        $this->assertSame(55, $updated['levels'][1]['criteria'][0]['weight']);
     }
 
     /**

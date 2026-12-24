@@ -88,4 +88,9 @@ class CreatorProgramLevel extends Model
     {
         return $this->hasMany(CreatorProgramMember::class);
     }
+
+    public function criteria(): HasMany
+    {
+        return $this->hasMany(CreatorProgramCriterion::class, 'creator_program_level_id')->orderBy('position')->orderBy('id');
+    }
 }

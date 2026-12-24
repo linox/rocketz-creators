@@ -23,7 +23,7 @@ class CreatorProgramScoring
      */
     public function ranking(CreatorProgram $program): array
     {
-        $program->loadMissing(['criteria', 'levels', 'members.creator', 'members.level']);
+        $program->loadMissing(['criteria', 'levels.criteria', 'members.creator', 'members.level.criteria']);
         $members = $program->members;
         if ($members->isEmpty()) {
             return [];
@@ -83,7 +83,7 @@ class CreatorProgramScoring
             }
         }
 
-        foreach ($program->criteria as $criterion) {
+        foreach ($this->criteriaFor($program, $member) as $criterion) {
             $value = $this->valueFor($criterion, $creatorId, $creatorPosts, $sales, $overrides);
             $missing = $value === null;
             $points = $missing ? null : $this->points((float) $value, (float) $criterion->target, (string) $criterion->direction);
@@ -145,7 +145,7 @@ class CreatorProgramScoring
      */
     public function consistency(CreatorProgram $program, CreatorProgramMember $member): array
     {
-        $program->loadMissing(['criteria']);
+        $program->loadMissing(['criteria', 'levels.criteria', 'members.level.criteria']);
         $start = ($member->joined_at ?? now())->copy()->startOfMonth();
         $end = now()->copy()->startOfMonth();
         $overrides = $this->monthlyOverrides($program, (int) $member->creator_id);
@@ -154,7 +154,7 @@ class CreatorProgramScoring
         $cursor = $start->copy();
         while ($cursor->lte($end)) {
             $key = $cursor->format('Y-m');
-            $score = $this->monthScore($program, $overrides[$key] ?? [], $sales[$key] ?? null);
+            $score = $this->monthScore($program, $member, $overrides[$key] ?? [], $sales[$key] ?? null);
             $months[] = [
                 'month' => $key,
                 'score' => $score,
@@ -186,12 +186,12 @@ class CreatorProgramScoring
     /**
      * @param  array<int, float>  $overrides
      */
-    private function monthScore(CreatorProgram $program, array $overrides, ?float $sales): ?float
+    private function monthScore(CreatorProgram $program, CreatorProgramMember $member, array $overrides, ?float $sales): ?float
     {
         $weighted = 0.0;
         $weightUsed = 0;
         $hasData = false;
-        foreach ($program->criteria as $criterion) {
+        foreach ($this->criteriaFor($program, $member) as $criterion) {
             $value = $overrides[$criterion->id] ?? null;
             if ($value === null && in_array($criterion->source, ['coupon_orders', 'coupon_amount'], true)) {
                 $value = $sales;
@@ -213,6 +213,26 @@ class CreatorProgramScoring
         }
 
         return round($weighted / $weightUsed, 1);
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, CreatorProgramCriterion>
+     */
+    private function criteriaFor(CreatorProgram $program, CreatorProgramMember $member)
+    {
+        $levelId = (int) ($member->creator_program_level_id ?: 0);
+        if ($levelId < 1) {
+            return collect();
+        }
+
+        $level = $program->levels->firstWhere('id', $levelId) ?? $member->level;
+        if ($level) {
+            $level->loadMissing('criteria');
+
+            return $level->criteria;
+        }
+
+        return $program->criteria->where('creator_program_level_id', $levelId)->values();
     }
 
     /**

@@ -102,15 +102,26 @@ export function CreatorProgramBoard({
       {showCriteria ? (
         <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="text-lg font-black text-slate-950">{t("creatorPrograms.criteriaTitle")}</h2>
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
-            {program.criteria.map((criterion) => (
-              <div key={criterion.id} className="rounded-2xl bg-slate-50 p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="font-black text-slate-900">{criterion.name}</p>
-                  <span className="text-xs font-bold text-slate-500">{criterion.weight}%</span>
-                </div>
-                {criterion.description ? <p className="mt-1 text-xs text-slate-500">{criterion.description}</p> : null}
-                <p className="mt-2 text-xs font-bold text-slate-600">{t("creatorPrograms.target", { value: criterion.target })}</p>
+          <div className="mt-4 flex flex-col gap-5">
+            {program.levels.map((level) => (
+              <div key={level.id}>
+                <p className="text-sm font-black text-slate-900">{level.name}</p>
+                {(level.criteria ?? []).length === 0 ? (
+                  <p className="mt-2 text-xs text-slate-500">{t("creatorPrograms.emptyLevelCriteria")}</p>
+                ) : (
+                  <div className="mt-3 grid gap-3 md:grid-cols-2">
+                    {(level.criteria ?? []).map((criterion) => (
+                      <div key={criterion.id} className="rounded-2xl bg-slate-50 p-4">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-black text-slate-900">{criterion.name}</p>
+                          <span className="text-xs font-bold text-slate-500">{criterion.weight}%</span>
+                        </div>
+                        {criterion.description ? <p className="mt-1 text-xs text-slate-500">{criterion.description}</p> : null}
+                        <p className="mt-2 text-xs font-bold text-slate-600">{t("creatorPrograms.target", { value: criterion.target })}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
           </div>

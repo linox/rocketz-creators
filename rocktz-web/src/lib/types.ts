@@ -298,6 +298,7 @@ export type LevelChallenge = {
 
 export type CreatorProgramCriterion = {
   id: number;
+  level_id?: number | null;
   key: string;
   name: string;
   description: string | null;
@@ -325,6 +326,7 @@ export type CreatorProgramLevel = {
   monthly_quota: number;
   hashtags?: string[];
   members_count: number;
+  criteria?: CreatorProgramCriterion[];
 };
 
 export type CreatorProgramContent = {

@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'creator_program_id',
+    'creator_program_level_id',
     'key',
     'name',
     'description',
@@ -30,12 +31,18 @@ class CreatorProgramCriterion extends Model
             'target' => 'float',
             'weight' => 'integer',
             'position' => 'integer',
+            'creator_program_level_id' => 'integer',
         ];
     }
 
     public function program(): BelongsTo
     {
         return $this->belongsTo(CreatorProgram::class, 'creator_program_id');
+    }
+
+    public function level(): BelongsTo
+    {
+        return $this->belongsTo(CreatorProgramLevel::class, 'creator_program_level_id');
     }
 
     public function metrics(): HasMany
