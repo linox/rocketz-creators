@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { UploadCloud } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AuthenticatedShell } from "@/components/AuthenticatedShell";
+import { CreatorProgramAdminDashboard } from "@/components/CreatorProgramAdminDashboard";
 import { CreatorProgramAdminMetrics } from "@/components/CreatorProgramAdminMetrics";
 import { CreatorProgramBoard } from "@/components/CreatorProgramBoard";
 import { CreatorProgramLevelRoster } from "@/components/CreatorProgramLevelRoster";
@@ -434,14 +435,6 @@ function ManageInner() {
         </section>
       ) : null}
 
-      {showOverview && program.landing_status === "published" && user.role !== "admin" ? (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-black text-slate-950">{t("creatorPrograms.landingTitle")}</h2>
-          <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.landingCompanyHint")}</p>
-          <Link href={creatorProgramLandingPath(program.slug)} className="mt-3 inline-flex text-sm font-bold text-brand-primary">{creatorProgramLandingPath(program.slug)}</Link>
-        </section>
-      ) : null}
-
       {showLevels ? <CreatorProgramLevelsEditor program={program} onProgram={applyProgram} /> : null}
 
       {showPeople ? (
@@ -817,7 +810,20 @@ function ManageInner() {
         </section>
       ) : null}
 
-      {showOverview || showReview ? <CreatorProgramBoard program={program} showLevelCounts showCriteria /> : null}
+      {showOverview ? (
+        <CreatorProgramAdminDashboard
+          program={program}
+          isAdmin={isAdmin}
+          onOpenPeople={() => setManageTab("people")}
+          onOpenMetrics={() => setManageTab("metrics")}
+          onOpenSetup={(step) => {
+            setManageTab("setup");
+            setSetupStep(step);
+          }}
+        />
+      ) : null}
+
+      {showReview ? <CreatorProgramBoard program={program} showLevelCounts showCriteria /> : null}
 
       {showSetup && setupStep !== "review" ? (
         <div className="flex flex-wrap justify-between gap-3">
