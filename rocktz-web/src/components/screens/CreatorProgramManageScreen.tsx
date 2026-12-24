@@ -273,7 +273,7 @@ function ManageInner() {
           <p className="text-sm text-slate-500">{program.company?.name}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href={creatorProgramPath(program.slug)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700">{t("creatorPrograms.openBoard")}</Link>
+          <Link href={creatorProgramPath(program.slug)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700">{t("creatorPrograms.openCreatorBoard")}</Link>
           {program.landing_status === "published" ? (
             <Link href={creatorProgramLandingPath(program.slug)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700">{t("creatorPrograms.openLanding")}</Link>
           ) : null}

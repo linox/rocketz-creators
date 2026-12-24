@@ -3572,6 +3572,8 @@
     "criteriaCount_other": "{{count}} criteria",
     "manage": "Manage",
     "openBoard": "Open dashboard",
+    "openAdminDash": "Dashboard",
+    "openCreatorBoard": "Creator dashboard",
     "status": {
       "draft": "Draft",
       "published": "Published",

@@ -207,11 +207,11 @@ function CreatorProgramsInner() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Link href={isCreator ? creatorProgramPath(program.slug) : `/creator-programs/${program.id}`} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white">
-                    {isCreator ? t("creatorPrograms.openBoard") : t("creatorPrograms.manage")}
+                    {isCreator ? t("creatorPrograms.openBoard") : program.status === "published" ? t("creatorPrograms.openAdminDash") : t("creatorPrograms.manage")}
                   </Link>
-                  {program.status === "published" ? (
+                  {program.status === "published" && !isCreator ? (
                     <Link href={creatorProgramPath(program.slug)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700">
-                      {t("creatorPrograms.openBoard")}
+                      {t("creatorPrograms.openCreatorBoard")}
                     </Link>
                   ) : null}
                 </div>
