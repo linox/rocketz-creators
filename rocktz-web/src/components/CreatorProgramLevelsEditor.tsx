@@ -113,6 +113,8 @@ export function CreatorProgramLevelsEditor({
   const [newCriteria, setNewCriteria] = useState<Record<number, CriterionDraft>>({});
   const [categoryDrafts, setCategoryDrafts] = useState<Record<number, CategoryDraft>>({});
   const [newCategories, setNewCategories] = useState<Record<number, CategoryDraft>>({});
+  const [categoryLevelId, setCategoryLevelId] = useState<number | null>(null);
+  const categoryLevel = program.levels.find((level) => level.id === categoryLevelId) ?? null;
 
   const sourceOptions = useMemo(
     () => SOURCES.map((value) => ({ value, label: t(`creatorPrograms.criterionSources.${value}`) })),
@@ -213,6 +215,7 @@ export function CreatorProgramLevelsEditor({
     try {
       const res = await api.deleteCreatorProgramLevel(program.id, level.id);
       onProgram(res.data);
+      if (categoryLevelId === level.id) setCategoryLevelId(null);
     } catch (err) {
       await alertApiError(err);
     }
@@ -386,8 +389,80 @@ export function CreatorProgramLevelsEditor({
     );
   }
 
+  const categoryLevelCategories = categoryLevel?.categories ?? [];
+  const newCategoryDraft = categoryLevel ? (newCategories[categoryLevel.id] ?? emptyCategory()) : emptyCategory();
+
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      {categoryLevel ? (
+        <div>
+          <button type="button" className="text-xs font-bold text-slate-500" onClick={() => setCategoryLevelId(null)}>
+            {t("creatorPrograms.backToLevels")}
+          </button>
+          <h2 className="mt-2 text-lg font-black text-slate-950">{t("creatorPrograms.levelCategoriesConfigTitle", { level: categoryLevel.name })}</h2>
+          <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.levelCategoriesHint")}</p>
+          <div className="mt-4 rounded-2xl bg-slate-50 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-black text-slate-950">{t("creatorPrograms.levelChallengesTitle")}</h3>
+                <p className="mt-1 text-xs text-slate-500">{t("creatorPrograms.levelCategoriesChallengeHint")}</p>
+              </div>
+              <button type="button" className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white" onClick={() => openChallenge(categoryLevel)}>{t("creatorPrograms.launchLevelChallenge")}</button>
+            </div>
+            <ChallengeList items={categoryLevel.challenges ?? []} />
+          </div>
+          {categoryLevelCategories.length === 0 ? <p className="mt-4 text-sm text-slate-500">{t("creatorPrograms.emptyLevelCategories")}</p> : null}
+          <div className="mt-4 flex flex-col gap-3">
+            {categoryLevelCategories.map((category) => {
+              const draft = categoryValue(category);
+              return (
+                <div key={category.id} className="rounded-2xl border border-slate-200 p-4">
+                  <div className="grid gap-3">
+                    <Field label={t("creatorPrograms.categoryNamePh")} hint={t("creatorPrograms.categoryNameHint")}>
+                      <input value={draft.name} onChange={(event) => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, name: event.target.value } }))} placeholder={t("creatorPrograms.categoryNamePh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+                    </Field>
+                    <Field label={t("creatorPrograms.categoryDescriptionPh")} hint={t("creatorPrograms.categoryDescriptionHint")}>
+                      <input value={draft.description} onChange={(event) => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, description: event.target.value } }))} placeholder={t("creatorPrograms.categoryDescriptionPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+                    </Field>
+                    <Field label={t("creatorPrograms.categoryBriefingPh")} hint={t("creatorPrograms.categoryBriefingHint")}>
+                      <textarea value={draft.briefing} onChange={(event) => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, briefing: event.target.value } }))} placeholder={t("creatorPrograms.categoryBriefingPh")} className="min-h-24 rounded-xl border border-slate-200 px-4 py-3 text-sm" />
+                    </Field>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" className="rounded-lg bg-brand-primary px-3 py-2 text-xs font-bold text-white" onClick={() => void saveCategory(categoryLevel, category)}>{t("creatorPrograms.saveCategory")}</button>
+                    <button type="button" className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white" onClick={() => openChallenge(categoryLevel, category)}>{t("creatorPrograms.launchCategoryChallenge")}</button>
+                    <button type="button" className="text-xs font-bold text-rose-700" onClick={() => void removeCategory(categoryLevel, category)}>{t("creatorPrograms.removeCategory")}</button>
+                  </div>
+                  {(category.challenges ?? []).length > 0 ? (
+                    <div className="mt-3">
+                      <p className="text-xs font-bold text-slate-600">{t("creatorPrograms.categoryChallengesTitle")}</p>
+                      <ChallengeList items={category.challenges ?? []} />
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+          <div className="mt-4 rounded-2xl border border-dashed border-slate-200 p-4">
+            <p className="text-sm font-black text-slate-950">{t("creatorPrograms.addCategory")}</p>
+            <div className="mt-3 grid gap-3">
+              <Field label={t("creatorPrograms.categoryNamePh")} hint={t("creatorPrograms.categoryNameHint")}>
+                <input value={newCategoryDraft.name} onChange={(event) => setNewCategories((current) => ({ ...current, [categoryLevel.id]: { ...newCategoryDraft, name: event.target.value } }))} placeholder={t("creatorPrograms.categoryNamePh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+              </Field>
+              <Field label={t("creatorPrograms.categoryDescriptionPh")} hint={t("creatorPrograms.categoryDescriptionHint")}>
+                <input value={newCategoryDraft.description} onChange={(event) => setNewCategories((current) => ({ ...current, [categoryLevel.id]: { ...newCategoryDraft, description: event.target.value } }))} placeholder={t("creatorPrograms.categoryDescriptionPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+              </Field>
+              <Field label={t("creatorPrograms.categoryBriefingPh")} hint={t("creatorPrograms.categoryBriefingHint")}>
+                <textarea value={newCategoryDraft.briefing} onChange={(event) => setNewCategories((current) => ({ ...current, [categoryLevel.id]: { ...newCategoryDraft, briefing: event.target.value } }))} placeholder={t("creatorPrograms.categoryBriefingPh")} className="min-h-24 rounded-xl border border-slate-200 px-4 py-3 text-sm" />
+              </Field>
+            </div>
+            <button type="button" className="mt-3 inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white" onClick={() => void addCategory(categoryLevel)}>
+              <Plus size={14} /> {t("creatorPrograms.addCategory")}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
       <h2 className="text-lg font-black text-slate-950">{t("creatorPrograms.levelsTitle")}</h2>
       <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.levelsHint")}</p>
 
@@ -399,7 +474,6 @@ export function CreatorProgramLevelsEditor({
             const criteria = level.criteria ?? [];
             const categories = level.categories ?? [];
             const newDraft = newCriteria[level.id] ?? emptyCriterion();
-            const newCategory = newCategories[level.id] ?? emptyCategory();
             return (
               <article key={level.id} className="rounded-2xl border border-slate-200 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -435,65 +509,22 @@ export function CreatorProgramLevelsEditor({
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <h4 className="text-sm font-black text-slate-950">{t("creatorPrograms.levelCategoriesTitle")}</h4>
-                      <p className="mt-1 text-xs text-slate-500">{t("creatorPrograms.levelCategoriesHint")}</p>
+                      <p className="mt-1 text-xs text-slate-500">{t("creatorPrograms.levelCategoriesSummaryHint")}</p>
                     </div>
-                    <button type="button" className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white" onClick={() => openChallenge(level)}>{t("creatorPrograms.launchLevelChallenge")}</button>
-                  </div>
-                  {(level.challenges ?? []).length > 0 ? (
-                    <div className="mt-3">
-                      <p className="text-xs font-bold text-slate-600">{t("creatorPrograms.levelChallengesTitle")}</p>
-                      <ChallengeList items={level.challenges ?? []} />
-                    </div>
-                  ) : null}
-                  {categories.length === 0 ? <p className="mt-3 text-xs text-slate-500">{t("creatorPrograms.emptyLevelCategories")}</p> : null}
-                  <div className="mt-3 flex flex-col gap-3">
-                    {categories.map((category) => {
-                      const draft = categoryValue(category);
-                      return (
-                        <div key={category.id} className="rounded-xl border border-slate-200 bg-white p-3">
-                          <div className="grid gap-3">
-                            <Field label={t("creatorPrograms.categoryNamePh")} hint={t("creatorPrograms.categoryNameHint")}>
-                              <input value={draft.name} onChange={(event) => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, name: event.target.value } }))} placeholder={t("creatorPrograms.categoryNamePh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
-                            </Field>
-                            <Field label={t("creatorPrograms.categoryDescriptionPh")} hint={t("creatorPrograms.categoryDescriptionHint")}>
-                              <input value={draft.description} onChange={(event) => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, description: event.target.value } }))} placeholder={t("creatorPrograms.categoryDescriptionPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
-                            </Field>
-                            <Field label={t("creatorPrograms.categoryBriefingPh")} hint={t("creatorPrograms.categoryBriefingHint")}>
-                              <textarea value={draft.briefing} onChange={(event) => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, briefing: event.target.value } }))} placeholder={t("creatorPrograms.categoryBriefingPh")} className="min-h-24 rounded-xl border border-slate-200 px-4 py-3 text-sm" />
-                            </Field>
-                          </div>
-                          <div className="mt-3 flex flex-wrap gap-2">
-                            <button type="button" className="rounded-lg bg-brand-primary px-3 py-2 text-xs font-bold text-white" onClick={() => void saveCategory(level, category)}>{t("creatorPrograms.saveCategory")}</button>
-                            <button type="button" className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white" onClick={() => openChallenge(level, category)}>{t("creatorPrograms.launchCategoryChallenge")}</button>
-                            <button type="button" className="text-xs font-bold text-rose-700" onClick={() => void removeCategory(level, category)}>{t("creatorPrograms.removeCategory")}</button>
-                          </div>
-                          {(category.challenges ?? []).length > 0 ? (
-                            <div className="mt-3">
-                              <p className="text-xs font-bold text-slate-600">{t("creatorPrograms.categoryChallengesTitle")}</p>
-                              <ChallengeList items={category.challenges ?? []} />
-                            </div>
-                          ) : null}
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <div className="mt-4 rounded-xl border border-dashed border-slate-200 bg-white p-3">
-                    <p className="text-xs font-bold text-slate-600">{t("creatorPrograms.addCategory")}</p>
-                    <div className="mt-3 grid gap-3">
-                      <Field label={t("creatorPrograms.categoryNamePh")} hint={t("creatorPrograms.categoryNameHint")}>
-                        <input value={newCategory.name} onChange={(event) => setNewCategories((current) => ({ ...current, [level.id]: { ...newCategory, name: event.target.value } }))} placeholder={t("creatorPrograms.categoryNamePh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
-                      </Field>
-                      <Field label={t("creatorPrograms.categoryDescriptionPh")} hint={t("creatorPrograms.categoryDescriptionHint")}>
-                        <input value={newCategory.description} onChange={(event) => setNewCategories((current) => ({ ...current, [level.id]: { ...newCategory, description: event.target.value } }))} placeholder={t("creatorPrograms.categoryDescriptionPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
-                      </Field>
-                      <Field label={t("creatorPrograms.categoryBriefingPh")} hint={t("creatorPrograms.categoryBriefingHint")}>
-                        <textarea value={newCategory.briefing} onChange={(event) => setNewCategories((current) => ({ ...current, [level.id]: { ...newCategory, briefing: event.target.value } }))} placeholder={t("creatorPrograms.categoryBriefingPh")} className="min-h-24 rounded-xl border border-slate-200 px-4 py-3 text-sm" />
-                      </Field>
-                    </div>
-                    <button type="button" className="mt-3 inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white" onClick={() => void addCategory(level)}>
-                      <Plus size={14} /> {t("creatorPrograms.addCategory")}
+                    <button type="button" className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white" onClick={() => setCategoryLevelId(level.id)}>
+                      {t("creatorPrograms.configureCategories")}
                     </button>
                   </div>
+                  <p className="mt-3 text-xs font-bold text-slate-600">{t("creatorPrograms.adminDash.categoriesCount", { count: categories.length })}</p>
+                  {categories.length === 0 ? (
+                    <p className="mt-1 text-xs text-slate-500">{t("creatorPrograms.emptyLevelCategories")}</p>
+                  ) : (
+                    <ul className="mt-2 flex flex-wrap gap-2">
+                      {categories.map((category) => (
+                        <li key={category.id} className="rounded-full bg-white px-3 py-1 text-xs font-bold text-slate-700">{category.name}</li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
 
                 <div className="mt-5 rounded-2xl bg-slate-50 p-4">
@@ -557,6 +588,8 @@ export function CreatorProgramLevelsEditor({
           <Plus size={16} /> {t("creatorPrograms.addLevel")}
         </button>
       </form>
+        </>
+      )}
 
       <CreateCampaignModal
         open={Boolean(challengeTarget)}
