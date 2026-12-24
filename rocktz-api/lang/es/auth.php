@@ -326,4 +326,10 @@ return [
     'creator_program_content_invalid' => 'Informa un enlace válido del contenido publicado.',
     'creator_program_recurring_invalid' => 'Elige un trabajo recurrente de esta empresa.',
     'creator_program_hashtags_required' => 'Informa al menos un hashtag de Instagram en un nivel sin recurrencia.',
+    'creator_program_creator_unavailable' => 'Este creador no está disponible para invitación.',
+    'creator_program_landing_unavailable' => 'La landing de este programa no está disponible.',
+    'creator_program_landing_needs_program' => 'Publica el programa antes de activar la landing.',
+    'creator_program_already_member' => 'Ya participas de este programa.',
+    'creator_program_application_title' => 'Inscripción en el programa',
+    'creator_program_application_message' => ':creator se registró en la landing de :program.',
 ];

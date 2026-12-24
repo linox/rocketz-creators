@@ -43,6 +43,7 @@ Route::get('mail/unsubscribe/{user}', MailUnsubscribeController::class)->name('m
 
 Route::get('landings/{slug}/program', [CompanyLandingController::class, 'program'])->middleware('throttle:public-read');
 Route::get('programs/{slug}', [CreatorProgramController::class, 'showPublic'])->middleware('throttle:public-read');
+Route::get('programs/{slug}/landing', [CreatorProgramController::class, 'showLanding'])->middleware('throttle:public-read');
 Route::get('landings/{slug}', [CompanyLandingController::class, 'showPublic'])->middleware('throttle:public-read');
 Route::post('landings/{slug}/events', [CompanyLandingController::class, 'track'])->middleware('throttle:60,1');
 Route::get('storefronts/{storefront}', [CreatorStorefrontController::class, 'showPublic'])->where('storefront', '[A-Za-z0-9\-]+')->middleware('throttle:public-read');
@@ -91,6 +92,7 @@ Route::middleware(['auth:sanctum', 'actor', 'activity', ThrottleApiTraffic::clas
     Route::post('device-tokens', [DeviceTokenController::class, 'store']);
     Route::delete('device-tokens', [DeviceTokenController::class, 'destroy']);
     Route::post('landings/{slug}/claim', [CompanyLandingController::class, 'claim']);
+    Route::post('programs/{slug}/apply', [CreatorProgramController::class, 'applyLanding']);
 
     Route::get('creator-programs/templates', [CreatorProgramController::class, 'templates']);
     Route::get('creator-program-invites', [CreatorProgramController::class, 'myInvites']);
@@ -214,6 +216,7 @@ Route::middleware(['auth:sanctum', 'actor', 'activity', ThrottleApiTraffic::clas
         Route::post('creator-programs/{creatorProgram}/criteria', [CreatorProgramController::class, 'storeCriterion']);
         Route::patch('creator-programs/{creatorProgram}/criteria/{criterion}', [CreatorProgramController::class, 'updateCriterion']);
         Route::delete('creator-programs/{creatorProgram}/criteria/{criterion}', [CreatorProgramController::class, 'destroyCriterion']);
+        Route::get('creator-programs/{creatorProgram}/invite-candidates', [CreatorProgramController::class, 'inviteCandidates']);
         Route::post('creator-programs/{creatorProgram}/members', [CreatorProgramController::class, 'storeMember']);
         Route::patch('creator-programs/{creatorProgram}/invites/{invite}', [CreatorProgramController::class, 'negotiateInvite']);
         Route::patch('creator-programs/{creatorProgram}/members/{creator}', [CreatorProgramController::class, 'updateMember']);
@@ -272,6 +275,9 @@ Route::middleware(['auth:sanctum', 'actor', 'activity', ThrottleApiTraffic::clas
     });
 
     Route::middleware('role:admin')->group(function () {
+        Route::patch('creator-programs/{creatorProgram}/landing', [CreatorProgramController::class, 'updateLanding']);
+        Route::post('creator-programs/{creatorProgram}/landing/publish', [CreatorProgramController::class, 'publishLanding']);
+        Route::post('creator-programs/{creatorProgram}/landing/disable', [CreatorProgramController::class, 'disableLanding']);
         Route::middleware('permission:companies.moderate')->group(function () {
             Route::post('companies', [CompanyController::class, 'store']);
             Route::post('companies/{company}/approve', [CompanyController::class, 'approve']);

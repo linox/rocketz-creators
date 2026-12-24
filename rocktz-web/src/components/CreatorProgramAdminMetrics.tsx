@@ -168,7 +168,7 @@ export function CreatorProgramAdminMetrics({
                   ) : !first.linked ? (
                     <p className="mt-2 text-xs text-slate-500">{t("creatorPrograms.analysisNeedAccount")}</p>
                   ) : (
-                    <p className="mt-2 text-xs text-slate-500">{t("creatorPrograms.analysisNeedPool")}</p>
+                    <p className="mt-2 text-xs text-slate-500">{t("creatorPrograms.analysisNeedAvailable")}</p>
                   )}
                 </li>
               );

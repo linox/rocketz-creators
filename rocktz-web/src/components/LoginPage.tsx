@@ -14,7 +14,7 @@ import { promptAndSendPasswordReset } from "@/lib/forgot-password";
 import { getAppLocale } from "@/i18n/config";
 import { laravelFetch, persistAuth, consumeAuthHash, setToken } from "@/lib/laravel";
 import { TwoFactorForm } from "@/components/TwoFactorForm";
-import { attachLandingOrigin, getLandingOrigin } from "@/lib/landing-origin";
+import { attachLandingOrigin, getLandingOrigin, getProgramOrigin } from "@/lib/landing-origin";
 import {
   DEFAULT_COUNTRY,
   DEFAULT_CURRENCY,
@@ -97,7 +97,7 @@ export function LoginPage() {
         method: "POST",
         body: JSON.stringify(
           body && typeof body === "object"
-            ? { ...(body as object), locale: getAppLocale(), landing_slug: userType === "creator" ? getLandingOrigin() || undefined : undefined }
+            ? { ...(body as object), locale: getAppLocale(), landing_slug: userType === "creator" ? getLandingOrigin() || undefined : undefined, program_slug: userType === "creator" ? getProgramOrigin() || undefined : undefined }
             : body,
         ),
       });
@@ -189,6 +189,7 @@ export function LoginPage() {
         password: form.password,
         password_confirmation: form.password_confirmation,
         landing_slug: getLandingOrigin() || undefined,
+        program_slug: getProgramOrigin() || undefined,
         lgpd_accepted: form.lgpd_accepted,
       });
       return;

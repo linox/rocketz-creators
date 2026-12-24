@@ -10,7 +10,7 @@ import { alertApiError, alertWarning } from "@/lib/alerts";
 import type { AuthPayload } from "@/lib/auth";
 import { getAppLocale } from "@/i18n/config";
 import { laravelFetch } from "@/lib/laravel";
-import { getLandingOrigin } from "@/lib/landing-origin";
+import { getLandingOrigin, getProgramOrigin } from "@/lib/landing-origin";
 import {
   formatInstagram,
   formatWhatsApp,
@@ -55,11 +55,12 @@ export function ModalField({
 
 type Props = {
   landingSlug?: string | null;
+  programSlug?: string | null;
   accentColor?: string;
   onSuccess: (payload: AuthPayload) => void;
 };
 
-export function CreatorSignupForm({ landingSlug, accentColor = "#7C3AED", onSuccess }: Props) {
+export function CreatorSignupForm({ landingSlug, programSlug, accentColor = "#7C3AED", onSuccess }: Props) {
   const { t } = useTranslation();
   const ta = (key: string, options?: Record<string, unknown>) => t(`auth:${key}`, options);
   const tc = (key: string, options?: Record<string, unknown>) => t(`common:${key}`, options);
@@ -149,6 +150,7 @@ export function CreatorSignupForm({ landingSlug, accentColor = "#7C3AED", onSucc
           ...creator,
           instagram: instagramHandle(creator.instagram),
           landing_slug: landingSlug || getLandingOrigin() || undefined,
+          program_slug: programSlug || getProgramOrigin() || undefined,
           locale: getAppLocale(),
         }),
       });

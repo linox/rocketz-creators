@@ -80,7 +80,18 @@ export function CreatorProgramBoard({
                 {level.delivery ? <p className="text-xs font-semibold text-slate-600">{t("creatorPrograms.delivery")}: {level.delivery}</p> : null}
                 {level.perk ? <p className="text-xs font-semibold text-slate-600">{t("creatorPrograms.perk")}: {level.perk}</p> : null}
                 {showLevelCounts ? (
-                  <p className="mt-2 text-xs font-bold" style={{ color }}>{t("creatorPrograms.membersCount", { count: level.members_count })}</p>
+                  <>
+                    <p className="mt-2 text-xs font-bold" style={{ color }}>{t("creatorPrograms.membersCount", { count: level.members_count })}</p>
+                    <ul className="mt-3 flex flex-col gap-1">
+                      {program.members.filter((member) => member.level_id === level.id).map((member) => (
+                        <li key={member.id} className="text-xs font-semibold text-slate-700">
+                          @{member.artistic_name}
+                          {member.rank ? ` · #${member.rank}` : ""}
+                          {member.score != null ? ` · ${member.score}` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
                 ) : null}
               </div>
             </article>

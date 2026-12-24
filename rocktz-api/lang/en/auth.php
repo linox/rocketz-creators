@@ -326,4 +326,10 @@ return [
     'creator_program_content_invalid' => 'Enter a valid link to the published content.',
     'creator_program_recurring_invalid' => 'Choose a recurring job from this company.',
     'creator_program_hashtags_required' => 'Enter at least one Instagram hashtag on a level without recurring work.',
+    'creator_program_creator_unavailable' => 'This creator is not available for invite.',
+    'creator_program_landing_unavailable' => 'This program landing is not available.',
+    'creator_program_landing_needs_program' => 'Publish the program before activating the landing.',
+    'creator_program_already_member' => 'You already take part in this program.',
+    'creator_program_application_title' => 'Program signup',
+    'creator_program_application_message' => ':creator signed up on the :program landing.',
 ];

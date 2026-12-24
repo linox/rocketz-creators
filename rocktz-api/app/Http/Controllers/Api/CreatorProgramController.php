@@ -61,7 +61,7 @@ class CreatorProgramController extends Controller
         $rows = $query->get()->map(function (CreatorProgram $program) use ($withRanking, $user) {
             $payload = $this->programs->present($program, $withRanking);
             if ($user->role === UserRole::Creator) {
-                unset($payload['invites']);
+                unset($payload['invites'], $payload['applications']);
                 $payload = $this->withoutCriteria($payload);
                 $payload = $this->onlyOwnContents($payload, (int) $user->creator?->id);
             }
@@ -113,7 +113,7 @@ class CreatorProgramController extends Controller
         $this->assertCanView($request, $creatorProgram);
         $payload = $this->programs->present($creatorProgram, true);
         if ($request->user()?->role === UserRole::Creator) {
-            unset($payload['invites']);
+            unset($payload['invites'], $payload['applications']);
             $payload = $this->withoutCriteria($payload);
             $payload = $this->onlyOwnContents($payload, (int) $request->user()?->creator?->id);
         }
@@ -251,6 +251,91 @@ class CreatorProgramController extends Controller
         return response()->json(['data' => $this->programs->present($creatorProgram->fresh(), true)]);
     }
 
+    public function inviteCandidates(Request $request, CreatorProgram $creatorProgram): JsonResponse
+    {
+        $this->assertCanManage($request, $creatorProgram);
+
+        return response()->json(['data' => $this->programs->inviteCandidates($creatorProgram)]);
+    }
+
+    public function updateLanding(Request $request, CreatorProgram $creatorProgram): JsonResponse
+    {
+        abort_unless($request->user()?->role === UserRole::Admin, 403, __('auth.forbidden'));
+        $this->assertCanManage($request, $creatorProgram);
+        $data = $request->validate([
+            'landing_title' => ['nullable', 'string', 'max:180'],
+            'landing_description' => ['nullable', 'string', 'max:2000'],
+            'landing_details' => ['nullable', 'string', 'max:4000'],
+            'landing_cta_text' => ['nullable', 'string', 'max:80'],
+        ]);
+
+        return response()->json([
+            'data' => $this->programs->present($this->programs->updateLanding($creatorProgram, $data), true),
+        ]);
+    }
+
+    public function publishLanding(Request $request, CreatorProgram $creatorProgram): JsonResponse
+    {
+        abort_unless($request->user()?->role === UserRole::Admin, 403, __('auth.forbidden'));
+        $this->assertCanManage($request, $creatorProgram);
+
+        return response()->json([
+            'data' => $this->programs->present($this->programs->publishLanding($creatorProgram->load('company')), true),
+        ]);
+    }
+
+    public function disableLanding(Request $request, CreatorProgram $creatorProgram): JsonResponse
+    {
+        abort_unless($request->user()?->role === UserRole::Admin, 403, __('auth.forbidden'));
+        $this->assertCanManage($request, $creatorProgram);
+
+        return response()->json([
+            'data' => $this->programs->present($this->programs->disableLanding($creatorProgram), true),
+        ]);
+    }
+
+    public function showLanding(Request $request, string $slug): JsonResponse
+    {
+        $program = CreatorProgram::query()
+            ->with(['company', 'levels'])
+            ->where('slug', CreatorProgram::normalizeSlug($slug))
+            ->first();
+        abort_unless($program?->company, 404, __('auth.creator_program_landing_unavailable'));
+
+        $public = $program->isLandingPublished() && $program->company->status === CompanyStatus::Active;
+        if (! $public) {
+            $user = $request->user('sanctum');
+            abort_unless($user?->role === UserRole::Admin, 404, __('auth.creator_program_landing_unavailable'));
+        }
+
+        return response()->json([
+            'data' => $this->programs->presentLanding($program, ! $public),
+        ]);
+    }
+
+    public function applyLanding(Request $request, string $slug): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user?->role === UserRole::Creator && $user->creator, 403, __('auth.forbidden'));
+
+        $program = CreatorProgram::query()
+            ->with('company')
+            ->where('slug', CreatorProgram::normalizeSlug($slug))
+            ->first();
+        abort_unless($program?->company && $program->company->status === CompanyStatus::Active, 404, __('auth.creator_program_landing_unavailable'));
+
+        $application = $this->programs->applyFromLanding($program, $user->creator);
+
+        return response()->json([
+            'data' => [
+                'id' => $application->id,
+                'status' => $application->status,
+                'program_id' => $program->id,
+                'program_name' => $program->name,
+            ],
+        ]);
+    }
+
     public function updateMember(Request $request, CreatorProgram $creatorProgram, Creator $creator): JsonResponse
     {
         abort(422, __('auth.creator_program_level_manual'));
@@ -347,7 +432,7 @@ class CreatorProgramController extends Controller
         }
 
         $payload = $this->programs->present($program, true);
-        unset($payload['invites']);
+        unset($payload['invites'], $payload['applications']);
         $user = $request->user('sanctum');
         $viewer = null;
         if ($user?->role === UserRole::Creator && $user->creator) {
@@ -419,7 +504,7 @@ class CreatorProgramController extends Controller
         }
         if (! is_array($rows) || $creatorId < 1) {
             $payload['contents'] = [];
-            unset($payload['level_metrics']);
+            unset($payload['level_metrics'], $payload['applications']);
 
             return $payload;
         }
@@ -428,7 +513,7 @@ class CreatorProgramController extends Controller
             $rows,
             fn ($row) => is_array($row) && (int) ($row['creator_id'] ?? 0) === $creatorId,
         ));
-        unset($payload['level_metrics']);
+        unset($payload['level_metrics'], $payload['applications']);
 
         return $payload;
     }

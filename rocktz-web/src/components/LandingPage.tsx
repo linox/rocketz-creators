@@ -46,7 +46,7 @@ import { promptAndSendPasswordReset } from "@/lib/forgot-password";
 import { getAppLocale } from "@/i18n/config";
 import { clearToken, fetchMe, getToken, laravelFetch, logoutRequest, persistAuth } from "@/lib/laravel";
 import { TwoFactorForm } from "@/components/TwoFactorForm";
-import { attachLandingOrigin, getLandingOrigin } from "@/lib/landing-origin";
+import { attachLandingOrigin, getLandingOrigin, getProgramOrigin } from "@/lib/landing-origin";
 import {
   formatWhatsApp,
   isValidEmail,
@@ -1155,6 +1155,7 @@ export function LandingPage() {
               {modal === "creator" ? (
                 <CreatorSignupForm
                   landingSlug={getLandingOrigin()}
+                  programSlug={getProgramOrigin()}
                   onSuccess={(payload) => {
                     void attachLandingOrigin(payload.user).then(() => {
                       router.push(persistAuth(payload, true));

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\CreatorProgramStatus;
+use App\Enums\LandingPageStatus;
 use Database\Factories\CreatorProgramFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -29,6 +30,12 @@ use Illuminate\Support\Str;
     'bonus_enabled',
     'hashtags',
     'published_at',
+    'landing_status',
+    'landing_title',
+    'landing_description',
+    'landing_details',
+    'landing_cta_text',
+    'landing_published_at',
 ])]
 class CreatorProgram extends Model
 {
@@ -37,7 +44,7 @@ class CreatorProgram extends Model
 
     /** @var list<string> */
     public const RESERVED_SLUGS = [
-        'admin', 'api', 'auth', 'p', 'l', 'c', 'login', 'join', 'dashboard',
+        'admin', 'api', 'auth', 'p', 'l', 'c', 'j', 'login', 'join', 'dashboard',
         'creator-programs', 'creator-groups', 'company-dashboard', 'creators',
     ];
 
@@ -53,6 +60,8 @@ class CreatorProgram extends Model
             'bonus_enabled' => 'boolean',
             'hashtags' => 'array',
             'published_at' => 'datetime',
+            'landing_status' => LandingPageStatus::class,
+            'landing_published_at' => 'datetime',
         ];
     }
 
@@ -91,6 +100,11 @@ class CreatorProgram extends Model
         return $this->hasMany(CreatorProgramContent::class)->latest('id');
     }
 
+    public function applications(): HasMany
+    {
+        return $this->hasMany(CreatorProgramApplication::class);
+    }
+
     public static function normalizeSlug(?string $slug): string
     {
         return Str::slug((string) $slug);
@@ -104,5 +118,10 @@ class CreatorProgram extends Model
     public function isPublished(): bool
     {
         return $this->status === CreatorProgramStatus::Published;
+    }
+
+    public function isLandingPublished(): bool
+    {
+        return $this->isPublished() && $this->landing_status === LandingPageStatus::Published;
     }
 }

@@ -357,6 +357,172 @@ class CreatorProgramTest extends TestCase
             ->assertJsonPath('data.contents.0.url', 'https://www.instagram.com/p/lia-post/');
     }
 
+    public function test_company_can_invite_a_creatorz_creator_outside_the_pool(): void
+    {
+        [$company, $user] = $this->companyUser();
+        $outsider = Creator::factory()->active()->create([
+            'artistic_name' => 'Fora',
+        ]);
+        $program = $this->asUser($user)
+            ->postJson('/api/creator-programs', ['template' => 'cricut_2027'])
+            ->assertCreated()
+            ->json('data');
+
+        $candidates = $this->asUser($user)
+            ->getJson("/api/creator-programs/{$program['id']}/invite-candidates")
+            ->assertOk()
+            ->json('data');
+        $this->assertTrue(collect($candidates)->contains(fn ($row) => (int) $row['id'] === $outsider->id));
+
+        $this->asUser($user)
+            ->postJson("/api/creator-programs/{$program['id']}/members", [
+                'creator_id' => $outsider->id,
+                'level_id' => $program['levels'][0]['id'],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.invites.0.creator_id', $outsider->id);
+
+        $this->assertTrue($outsider->fresh()->isInCompanyPool($company->id));
+    }
+
+    public function test_only_admin_can_edit_and_publish_the_program_landing(): void
+    {
+        [$company, $user] = $this->companyUser();
+        $admin = User::factory()->admin()->create();
+        $program = $this->asUser($user)
+            ->postJson('/api/creator-programs', ['template' => 'cricut_2027'])
+            ->assertCreated()
+            ->json('data');
+
+        $this->asUser($user)
+            ->patchJson("/api/creator-programs/{$program['id']}/landing", [
+                'landing_title' => 'Entre no Creatorz',
+            ])
+            ->assertForbidden();
+
+        $this->asUser($admin)
+            ->patchJson("/api/creator-programs/{$program['id']}/landing", [
+                'landing_title' => 'Entre no Creatorz',
+                'landing_description' => 'Cadastre-se para o programa.',
+                'landing_details' => 'Os níveis vão de Inspira a Estrelas.',
+                'landing_cta_text' => 'Quero participar',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.landing_title', 'Entre no Creatorz');
+
+        $this->flushHeaders();
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/programs/'.$program['slug'].'/landing')->assertNotFound();
+
+        $this->asUser($admin)
+            ->postJson("/api/creator-programs/{$program['id']}/landing/publish")
+            ->assertStatus(422);
+
+        $this->asUser($user)
+            ->postJson("/api/creator-programs/{$program['id']}/publish")
+            ->assertOk();
+
+        $this->asUser($user)
+            ->postJson("/api/creator-programs/{$program['id']}/landing/publish")
+            ->assertForbidden();
+
+        $this->asUser($admin)
+            ->postJson("/api/creator-programs/{$program['id']}/landing/publish")
+            ->assertOk()
+            ->assertJsonPath('data.landing_status', 'published');
+
+        $this->flushHeaders();
+        $this->app['auth']->forgetGuards();
+        $landing = $this->getJson('/api/programs/'.$program['slug'].'/landing')
+            ->assertOk()
+            ->json('data');
+        $this->assertSame('Entre no Creatorz', $landing['landing_title']);
+        $this->assertSame('Os níveis vão de Inspira a Estrelas.', $landing['landing_details']);
+        $this->assertCount(4, $landing['levels']);
+        $this->assertArrayNotHasKey('criteria', $landing);
+        $this->assertArrayNotHasKey('members_count', $landing['levels'][0]);
+    }
+
+    public function test_creator_can_apply_from_the_program_landing(): void
+    {
+        [$company, $user] = $this->companyUser();
+        $admin = User::factory()->admin()->create();
+        $program = $this->asUser($user)
+            ->postJson('/api/creator-programs', ['template' => 'cricut_2027'])
+            ->assertCreated()
+            ->json('data');
+        $this->asUser($user)->postJson("/api/creator-programs/{$program['id']}/publish")->assertOk();
+        $this->asUser($admin)
+            ->patchJson("/api/creator-programs/{$program['id']}/landing", [
+                'landing_title' => 'Cricut Creatorz',
+            ])
+            ->assertOk();
+        $this->asUser($admin)
+            ->postJson("/api/creator-programs/{$program['id']}/landing/publish")
+            ->assertOk();
+
+        $registered = $this->postJson('/api/auth/register/creator', [
+            'full_name' => 'Lia Landing',
+            'artistic_name' => 'LiaLanding',
+            'email' => 'lia.landing@example.com',
+            'password' => 'secret123',
+            'password_confirmation' => 'secret123',
+            'whatsapp' => '11988887777',
+            'city' => 'São Paulo',
+            'state' => 'SP',
+            'instagram' => 'lialanding',
+            'category' => 'UGC Content',
+            'lgpd_accepted' => true,
+            'program_slug' => $program['slug'],
+        ])->assertCreated();
+
+        $creatorId = (int) $registered->json('user.creator.id');
+        $this->assertDatabaseHas('creator_program_applications', [
+            'creator_program_id' => $program['id'],
+            'creator_id' => $creatorId,
+            'status' => 'pending',
+        ]);
+
+        $manage = $this->asUser($user)
+            ->getJson("/api/creator-programs/{$program['id']}")
+            ->assertOk()
+            ->json('data');
+        $this->assertSame('LiaLanding', $manage['applications'][0]['artistic_name']);
+        $this->assertSame('pending', $manage['applications'][0]['status']);
+
+        $creatorUser = User::query()->where('email', 'lia.landing@example.com')->firstOrFail();
+        $creatorView = $this->asUser($creatorUser)
+            ->getJson("/api/creator-programs/{$program['id']}")
+            ->assertForbidden();
+
+        $this->flushHeaders();
+        $this->app['auth']->forgetGuards();
+        $public = $this->getJson('/api/programs/'.$program['slug'])
+            ->assertOk()
+            ->json('data');
+        $this->assertArrayNotHasKey('applications', $public);
+
+        $inviteId = $this->asUser($user)
+            ->postJson("/api/creator-programs/{$program['id']}/members", [
+                'creator_id' => $creatorId,
+                'level_id' => $program['levels'][0]['id'],
+            ])
+            ->assertOk()
+            ->json('data.invites.0.id');
+        $this->assertNotEmpty($inviteId);
+        $this->assertDatabaseHas('creator_program_applications', [
+            'creator_program_id' => $program['id'],
+            'creator_id' => $creatorId,
+            'status' => 'invited',
+        ]);
+
+        $invitedView = $this->asUser($creatorUser)
+            ->getJson("/api/creator-programs/{$program['id']}")
+            ->assertOk()
+            ->json('data');
+        $this->assertArrayNotHasKey('applications', $invitedView);
+    }
+
     public function test_company_can_customize_a_level_color(): void
     {
         [$company, $user] = $this->companyUser();

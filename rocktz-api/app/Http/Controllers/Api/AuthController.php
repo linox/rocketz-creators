@@ -565,6 +565,14 @@ class AuthController extends Controller
                         $user->creator,
                     );
                 }
+                if (filled($request->input('program_slug'))) {
+                    $program = \App\Models\CreatorProgram::query()
+                        ->where('slug', \App\Models\CreatorProgram::normalizeSlug((string) $request->input('program_slug')))
+                        ->first();
+                    if ($program) {
+                        app(\App\Services\CreatorProgramService::class)->applyFromLanding($program, $user->creator);
+                    }
+                }
 
                 app(SocialMetricsService::class)->queue($user->creator);
             }

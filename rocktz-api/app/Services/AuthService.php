@@ -82,6 +82,14 @@ class AuthService
             if (filled($data['landing_slug'] ?? null)) {
                 app(CompanyLandingService::class)->attributeCreator((string) $data['landing_slug'], $user->creator);
             }
+            if (filled($data['program_slug'] ?? null)) {
+                $program = \App\Models\CreatorProgram::query()
+                    ->where('slug', \App\Models\CreatorProgram::normalizeSlug((string) $data['program_slug']))
+                    ->first();
+                if ($program) {
+                    app(CreatorProgramService::class)->applyFromLanding($program, $user->creator);
+                }
+            }
 
             app(SocialMetricsService::class)->queue($user->creator);
         }

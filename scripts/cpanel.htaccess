@@ -28,6 +28,8 @@ DirectoryIndex index.html
     RewriteRule ^creator-programs/ /creator-programs/_/index.html [L]
     RewriteRule ^p/_/ - [L]
     RewriteRule ^p/([^/]+)/?$ /p/_/index.html [L]
+    RewriteRule ^j/_/ - [L]
+    RewriteRule ^j/([^/]+)/?$ /j/_/index.html [L]
     RewriteRule ^l/_/ - [L]
     RewriteRule ^l/([^/]+)/programa/?$ /l/_/programa/index.html [L]
     RewriteRule ^l/([^/]+)/?$ /landing-seo.php?slug=$1 [L,QSA]

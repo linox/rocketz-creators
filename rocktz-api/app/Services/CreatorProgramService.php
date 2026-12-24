@@ -4,9 +4,14 @@ namespace App\Services;
 
 use App\Enums\CompanyStatus;
 use App\Enums\CreatorProgramStatus;
+use App\Enums\CreatorStatus;
+use App\Enums\LandingPageStatus;
+use App\Enums\LandingSignupStatus;
 use App\Models\Company;
+use App\Models\CompanyLandingSignup;
 use App\Models\Creator;
 use App\Models\CreatorProgram;
+use App\Models\CreatorProgramApplication;
 use App\Models\CreatorProgramCriterion;
 use App\Models\CreatorProgramLevel;
 use App\Enums\NotificationType;
@@ -113,7 +118,10 @@ class CreatorProgramService
 
     public function disable(CreatorProgram $program): CreatorProgram
     {
-        $program->forceFill(['status' => CreatorProgramStatus::Disabled])->save();
+        $program->forceFill([
+            'status' => CreatorProgramStatus::Disabled,
+            'landing_status' => LandingPageStatus::Disabled,
+        ])->save();
 
         return $program->fresh(['levels', 'criteria', 'company']) ?? $program;
     }
@@ -224,10 +232,11 @@ class CreatorProgramService
         ?int $invitedBy,
     ): CreatorProgramInvite {
         abort_unless(
-            $creator->isInCompanyPool((int) $program->company_id),
+            in_array($creator->status, [CreatorStatus::Active, CreatorStatus::Review], true),
             422,
-            __('auth.creator_not_in_company_pool'),
+            __('auth.creator_program_creator_unavailable'),
         );
+        $this->attachToCompanyPool($program, $creator);
 
         $member = CreatorProgramMember::query()
             ->where('creator_program_id', $program->id)
@@ -276,7 +285,173 @@ class CreatorProgramService
             'link' => '/creator-programs',
         ]);
 
+        CreatorProgramApplication::query()
+            ->where('creator_program_id', $program->id)
+            ->where('creator_id', $creator->id)
+            ->where('status', 'pending')
+            ->update(['status' => 'invited']);
+
         return $invite->fresh(['creator', 'level']) ?? $invite;
+    }
+
+    public function applyFromLanding(CreatorProgram $program, Creator $creator): CreatorProgramApplication
+    {
+        abort_unless($program->isLandingPublished(), 404, __('auth.creator_program_landing_unavailable'));
+        abort_if(
+            CreatorProgramMember::query()
+                ->where('creator_program_id', $program->id)
+                ->where('creator_id', $creator->id)
+                ->exists(),
+            422,
+            __('auth.creator_program_already_member'),
+        );
+
+        $this->attachToCompanyPool($program, $creator);
+
+        $application = CreatorProgramApplication::query()->firstOrCreate(
+            [
+                'creator_program_id' => $program->id,
+                'creator_id' => $creator->id,
+            ],
+            ['status' => 'pending'],
+        );
+
+        if ($application->wasRecentlyCreated) {
+            $this->notifications->notifyCompany((int) $program->company_id, [
+                'title' => __('auth.creator_program_application_title'),
+                'message' => __('auth.creator_program_application_message', [
+                    'creator' => $creator->artistic_name ?: $creator->full_name,
+                    'program' => $program->name,
+                ]),
+                'type' => NotificationType::Application,
+                'link' => '/creator-programs/'.$program->id,
+            ]);
+        }
+
+        return $application->fresh(['creator']) ?? $application;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function updateLanding(CreatorProgram $program, array $data): CreatorProgram
+    {
+        $program->fill($data)->save();
+
+        return $program->fresh(['levels', 'criteria', 'company', 'members.creator', 'members.level', 'applications.creator']) ?? $program;
+    }
+
+    public function publishLanding(CreatorProgram $program): CreatorProgram
+    {
+        abort_unless($program->isPublished(), 422, __('auth.creator_program_landing_needs_program'));
+        $program->forceFill([
+            'landing_status' => LandingPageStatus::Published,
+            'landing_published_at' => $program->landing_published_at ?? now(),
+            'landing_title' => $program->landing_title ?: $program->name,
+            'landing_description' => $program->landing_description ?: $program->description,
+        ])->save();
+
+        return $program->fresh(['levels', 'criteria', 'company']) ?? $program;
+    }
+
+    public function disableLanding(CreatorProgram $program): CreatorProgram
+    {
+        $program->forceFill(['landing_status' => LandingPageStatus::Disabled])->save();
+
+        return $program->fresh(['levels', 'criteria', 'company']) ?? $program;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function presentLanding(CreatorProgram $program, bool $preview = false): array
+    {
+        $program->loadMissing(['company', 'levels']);
+
+        return [
+            'id' => $program->id,
+            'slug' => $program->slug,
+            'name' => $program->name,
+            'subtitle' => $program->subtitle,
+            'company' => $program->company ? [
+                'id' => $program->company->id,
+                'name' => $program->company->name,
+            ] : null,
+            'logo_url' => MediaUrl::publicAbsolute($program->logo_url ?: $program->company?->logo_url),
+            'banner_url' => MediaUrl::publicAbsolute($program->banner_url),
+            'primary_color' => $program->primary_color ?: '#8A3FFC',
+            'button_color' => $program->button_color ?: '#8A3FFC',
+            'background_color' => $program->background_color ?: '#F8F5FF',
+            'landing_status' => $program->landing_status?->value ?? (string) $program->landing_status,
+            'landing_title' => $program->landing_title ?: $program->name,
+            'landing_description' => $program->landing_description ?: $program->description,
+            'landing_details' => $program->landing_details,
+            'landing_cta_text' => $program->landing_cta_text,
+            'preview' => $preview,
+            'levels' => $program->levels->map(fn (CreatorProgramLevel $level) => [
+                'id' => $level->id,
+                'position' => (int) $level->position,
+                'name' => $level->name,
+                'description' => $level->description,
+                'entry_criterion' => $level->entry_criterion,
+                'delivery' => $level->delivery,
+                'perk' => $level->perk,
+                'color' => $level->resolvedColor(),
+            ])->values(),
+        ];
+    }
+
+    /**
+     * @return list<array{id: int, artistic_name: string|null, instagram: string|null}>
+     */
+    public function inviteCandidates(CreatorProgram $program): array
+    {
+        $taken = $program->members()->pluck('creator_id')
+            ->merge(
+                $program->invites()
+                    ->whereIn('status', ['pending', 'negotiating'])
+                    ->pluck('creator_id'),
+            )
+            ->unique()
+            ->all();
+
+        return Creator::query()
+            ->whereIn('status', [CreatorStatus::Active, CreatorStatus::Review])
+            ->when($taken !== [], fn ($query) => $query->whereNotIn('id', $taken))
+            ->orderBy('artistic_name')
+            ->get(['id', 'artistic_name', 'full_name', 'socials'])
+            ->map(fn (Creator $creator) => [
+                'id' => $creator->id,
+                'artistic_name' => $creator->artistic_name ?: $creator->full_name,
+                'instagram' => $creator->instagramHandle(),
+            ])
+            ->values()
+            ->all();
+    }
+
+    private function attachToCompanyPool(CreatorProgram $program, Creator $creator): void
+    {
+        $companyId = (int) $program->company_id;
+        if ($creator->isInCompanyPool($companyId)) {
+            return;
+        }
+
+        $company = $program->company ?? Company::query()->find($companyId);
+        if (! $company) {
+            return;
+        }
+
+        $page = app(CompanyLandingService::class)->firstOrCreateForCompany($company);
+        CompanyLandingSignup::query()->firstOrCreate(
+            [
+                'company_id' => $companyId,
+                'creator_id' => $creator->id,
+            ],
+            [
+                'company_landing_page_id' => $page->id,
+                'status' => LandingSignupStatus::Approved,
+            ],
+        );
     }
 
     public function negotiate(CreatorProgramInvite $invite, ?string $note): CreatorProgramInvite
@@ -450,7 +625,7 @@ class CreatorProgramService
      */
     public function present(CreatorProgram $program, bool $withRanking = false): array
     {
-        $program->loadMissing(['company', 'levels.recurringContract', 'criteria', 'members.creator', 'members.level', 'invites.creator', 'invites.level', 'contents.creator.landingSignups']);
+        $program->loadMissing(['company', 'levels.recurringContract', 'criteria', 'members.creator', 'members.level', 'invites.creator', 'invites.level', 'contents.creator.landingSignups', 'applications.creator']);
         $ranking = $withRanking ? $this->scoring->ranking($program) : [];
         $byCreator = [];
         foreach ($ranking as $row) {
@@ -480,6 +655,12 @@ class CreatorProgramService
             'bonus_enabled' => (bool) $program->bonus_enabled,
             'hashtags' => \App\Support\ProgramHashtags::parse($program->hashtags ?? []),
             'published_at' => $program->published_at?->toIso8601String(),
+            'landing_status' => $program->landing_status?->value ?? (string) ($program->landing_status ?: 'draft'),
+            'landing_title' => $program->landing_title,
+            'landing_description' => $program->landing_description,
+            'landing_details' => $program->landing_details,
+            'landing_cta_text' => $program->landing_cta_text,
+            'landing_published_at' => $program->landing_published_at?->toIso8601String(),
             'members_count' => (int) ($program->members_count ?? $program->members->count()),
             'levels' => $program->levels->map(fn (CreatorProgramLevel $level) => [
                 'id' => $level->id,
@@ -546,6 +727,18 @@ class CreatorProgramService
             }, $ranking),
             'contents' => $program->contents->map(fn (CreatorProgramContent $content) => $this->presentContent($program, $content))->values(),
             'level_metrics' => $this->levelMetrics($program),
+            'applications' => $program->applications
+                ->sortByDesc('id')
+                ->values()
+                ->map(fn (CreatorProgramApplication $application) => [
+                    'id' => $application->id,
+                    'creator_id' => (int) $application->creator_id,
+                    'artistic_name' => $application->creator?->artistic_name ?: $application->creator?->full_name,
+                    'instagram' => $application->creator?->instagramHandle(),
+                    'status' => $application->status,
+                    'created_at' => $application->created_at?->toIso8601String(),
+                ])
+                ->values(),
         ];
     }
 
@@ -558,7 +751,9 @@ class CreatorProgramService
         $creatorId = $content->creator_id ? (int) $content->creator_id : null;
         $creator = $content->creator;
         $inProgram = $creatorId !== null && in_array($creatorId, $memberIds, true);
-        $canInvite = $creator !== null && ! $inProgram && $creator->isInCompanyPool((int) $program->company_id);
+        $canInvite = $creator !== null
+            && ! $inProgram
+            && in_array($creator->status, [CreatorStatus::Active, CreatorStatus::Review], true);
 
         return [
             'id' => $content->id,

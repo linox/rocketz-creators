@@ -8,14 +8,15 @@ import { useTranslation } from "react-i18next";
 import { AuthenticatedShell } from "@/components/AuthenticatedShell";
 import { CreatorProgramAdminMetrics } from "@/components/CreatorProgramAdminMetrics";
 import { CreatorProgramBoard } from "@/components/CreatorProgramBoard";
+import { CreatorProgramLevelRoster } from "@/components/CreatorProgramLevelRoster";
 import { Select2Field } from "@/components/Select2Field";
 import { api } from "@/lib/api";
 import { alertApiError, alertConfirm, alertSuccess, alertWarning } from "@/lib/alerts";
-import { creatorProgramPath } from "@/lib/landing-origin";
+import { creatorProgramLandingPath, creatorProgramPath } from "@/lib/landing-origin";
 import { mediaPublicUrl } from "@/lib/media-playback";
 import { numericIdFromBrowser } from "@/lib/route-id";
 import { useAuth } from "@/lib/use-auth";
-import type { Creator, CreatorProgram, RecurringContract } from "@/lib/types";
+import type { CreatorProgram, CreatorProgramInviteCandidate, RecurringContract } from "@/lib/types";
 
 function ImageField({ label, value, onChange }: { label: string; value: string; onChange: (url: string) => void }) {
   const { t } = useTranslation("app");
@@ -71,7 +72,7 @@ function ManageInner() {
   const { t: tc } = useTranslation("common");
   const id = numericIdFromBrowser("creator-programs", pathname);
   const [program, setProgram] = useState<CreatorProgram | null>(null);
-  const [pool, setPool] = useState<Creator[]>([]);
+  const [pool, setPool] = useState<CreatorProgramInviteCandidate[]>([]);
   const [creatorId, setCreatorId] = useState("");
   const [levelId, setLevelId] = useState("");
   const [inviteNote, setInviteNote] = useState("");
@@ -99,9 +100,9 @@ function ManageInner() {
 
   useEffect(() => {
     if (!program) return;
-    api.creators(`?company_id=${program.company_id}`).then((res) => setPool(res.data)).catch(() => setPool([]));
+    api.creatorProgramInviteCandidates(program.id).then((res) => setPool(res.data)).catch(() => setPool([]));
     api.recurring().then((res) => setContracts(res.data.filter((row) => row.company_id === program.company_id))).catch(() => setContracts([]));
-  }, [program?.company_id]);
+  }, [program?.id, program?.members.length, program?.invites?.length]);
 
   const memberIds = useMemo(() => new Set((program?.members ?? []).map((row) => row.creator_id)), [program]);
   const openInviteIds = useMemo(() => new Set((program?.invites ?? []).filter((invite) => invite.status === "pending" || invite.status === "negotiating").map((invite) => invite.creator_id)), [program]);
@@ -156,6 +157,9 @@ function ManageInner() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href={creatorProgramPath(program.slug)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700">{t("creatorPrograms.openBoard")}</Link>
+          {program.landing_status === "published" ? (
+            <Link href={creatorProgramLandingPath(program.slug)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700">{t("creatorPrograms.openLanding")}</Link>
+          ) : null}
           {program.status !== "published" ? (
             <button type="button" className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white" onClick={async () => {
               try {
@@ -207,6 +211,71 @@ function ManageInner() {
         <button type="submit" disabled={saving} className="h-11 w-fit rounded-xl bg-brand-primary px-4 text-sm font-bold text-white disabled:opacity-60">{t("creatorPrograms.saveLook")}</button>
       </form>
 
+      {user.role === "admin" ? (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-lg font-black text-slate-950">{t("creatorPrograms.landingTitle")}</h2>
+          <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.landingHint")}</p>
+          <p className="mt-2 text-xs font-bold text-slate-600">{t(`creatorPrograms.landingStatus.${program.landing_status || "draft"}`)}</p>
+          <form noValidate className="mt-4 grid gap-3" onSubmit={async (event) => {
+            event.preventDefault();
+            try {
+              const res = await api.updateCreatorProgramLanding(program.id, {
+                landing_title: program.landing_title,
+                landing_description: program.landing_description,
+                landing_details: program.landing_details,
+                landing_cta_text: program.landing_cta_text,
+              });
+              applyProgram(res.data);
+              await alertSuccess(t("creatorPrograms.landingSaved"));
+            } catch (err) {
+              await alertApiError(err);
+            }
+          }}>
+            <input value={program.landing_title || ""} onChange={(event) => setProgram({ ...program, landing_title: event.target.value })} placeholder={t("creatorPrograms.landingTitlePh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+            <textarea value={program.landing_description || ""} onChange={(event) => setProgram({ ...program, landing_description: event.target.value })} placeholder={t("creatorPrograms.landingDescriptionPh")} className="min-h-24 rounded-xl border border-slate-200 px-4 py-3 text-sm" />
+            <textarea value={program.landing_details || ""} onChange={(event) => setProgram({ ...program, landing_details: event.target.value })} placeholder={t("creatorPrograms.landingDetailsPh")} className="min-h-28 rounded-xl border border-slate-200 px-4 py-3 text-sm" />
+            <input value={program.landing_cta_text || ""} onChange={(event) => setProgram({ ...program, landing_cta_text: event.target.value })} placeholder={t("creatorPrograms.landingCtaPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" className="h-11 rounded-xl bg-brand-primary px-4 text-sm font-bold text-white">{t("creatorPrograms.landingSave")}</button>
+              {program.landing_status !== "published" ? (
+                <button type="button" className="h-11 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white" onClick={async () => {
+                  try {
+                    const saved = await api.updateCreatorProgramLanding(program.id, {
+                      landing_title: program.landing_title,
+                      landing_description: program.landing_description,
+                      landing_details: program.landing_details,
+                      landing_cta_text: program.landing_cta_text,
+                    });
+                    applyProgram(saved.data);
+                    const res = await api.publishCreatorProgramLanding(program.id);
+                    applyProgram(res.data);
+                    await alertSuccess(t("creatorPrograms.landingPublished"));
+                  } catch (err) {
+                    await alertApiError(err);
+                  }
+                }}>{t("creatorPrograms.landingPublish")}</button>
+              ) : (
+                <button type="button" className="h-11 rounded-xl border border-slate-200 px-4 text-sm font-bold text-slate-700" onClick={async () => {
+                  try {
+                    const res = await api.disableCreatorProgramLanding(program.id);
+                    applyProgram(res.data);
+                  } catch (err) {
+                    await alertApiError(err);
+                  }
+                }}>{t("creatorPrograms.landingDisable")}</button>
+              )}
+              <Link href={creatorProgramLandingPath(program.slug)} className="inline-flex h-11 items-center rounded-xl border border-slate-200 px-4 text-sm font-bold text-slate-700">{t("creatorPrograms.landingPreview")}</Link>
+            </div>
+          </form>
+        </section>
+      ) : program.landing_status === "published" ? (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-lg font-black text-slate-950">{t("creatorPrograms.landingTitle")}</h2>
+          <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.landingCompanyHint")}</p>
+          <Link href={creatorProgramLandingPath(program.slug)} className="mt-3 inline-flex text-sm font-bold text-brand-primary">{creatorProgramLandingPath(program.slug)}</Link>
+        </section>
+      ) : null}
+
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="text-lg font-black text-slate-950">{t("creatorPrograms.participants")}</h2>
         <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.inviteHint")}</p>
@@ -221,13 +290,14 @@ function ManageInner() {
             applyProgram(res.data);
             setCreatorId("");
             setInviteNote("");
+            api.creatorProgramInviteCandidates(program.id).then((list) => setPool(list.data)).catch(() => undefined);
             await alertSuccess(t("creatorPrograms.inviteSent"));
           } catch (err) {
             await alertApiError(err);
           }
         }}>
           <div className="grid gap-3 md:grid-cols-2">
-            <Select2Field theme="light" placeholder={t("creatorPrograms.creatorPh")} value={creatorId} options={available.map((creator) => ({ value: String(creator.id), label: creator.artistic_name }))} onChange={setCreatorId} />
+            <Select2Field theme="light" placeholder={t("creatorPrograms.creatorPh")} value={creatorId} options={available.map((creator) => ({ value: String(creator.id), label: creator.instagram ? `${creator.artistic_name} · @${creator.instagram}` : (creator.artistic_name || "") }))} onChange={setCreatorId} />
             <Select2Field theme="light" placeholder={t("creatorPrograms.levelPh")} value={levelId} options={program.levels.map((level) => ({ value: String(level.id), label: level.name }))} onChange={setLevelId} />
           </div>
           <textarea value={inviteNote} onChange={(event) => setInviteNote(event.target.value)} placeholder={t("creatorPrograms.inviteNotePh")} className="min-h-20 rounded-xl border border-slate-200 px-4 py-3 text-sm" />
@@ -258,6 +328,43 @@ function ManageInner() {
             </ul>
           </div>
         ) : null}
+        {(program.applications ?? []).filter((row) => row.status === "pending").length > 0 ? (
+          <div className="mt-5 rounded-2xl bg-slate-50 p-4">
+            <p className="text-xs font-bold tracking-wider text-slate-400 uppercase">{t("creatorPrograms.applicationsTitle")}</p>
+            <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.applicationsHint")}</p>
+            <ul className="mt-3 flex flex-col gap-3">
+              {(program.applications ?? []).filter((row) => row.status === "pending").map((application) => (
+                <li key={application.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-black text-slate-900">@{application.artistic_name}</p>
+                    {application.instagram ? <p className="text-xs text-slate-500">@{application.instagram}</p> : null}
+                  </div>
+                  <button type="button" className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white" onClick={async () => {
+                    try {
+                      const res = await api.addCreatorProgramMember(program.id, {
+                        creator_id: application.creator_id,
+                        level_id: levelId ? Number(levelId) : null,
+                        note: inviteNote || t("creatorPrograms.applicationInviteNote"),
+                      });
+                      applyProgram(res.data);
+                      api.creatorProgramInviteCandidates(program.id).then((list) => setPool(list.data)).catch(() => undefined);
+                      await alertSuccess(t("creatorPrograms.inviteSent"));
+                    } catch (err) {
+                      await alertApiError(err);
+                    }
+                  }}>{t("creatorPrograms.addMember")}</button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        <div className="mt-5">
+          <h3 className="text-base font-black text-slate-950">{t("creatorPrograms.levelRosterTitle")}</h3>
+          <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.levelRosterHint")}</p>
+          <div className="mt-4">
+            <CreatorProgramLevelRoster program={program} members={program.members} />
+          </div>
+        </div>
         <ul className="mt-4 divide-y divide-slate-100">
           {program.members.map((member) => (
             <li key={member.id} className="flex flex-col gap-3 py-4">

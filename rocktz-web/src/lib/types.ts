@@ -451,6 +451,12 @@ export type CreatorProgram = {
   bonus_enabled: boolean;
   hashtags?: string[];
   published_at: string | null;
+  landing_status?: "draft" | "published" | "disabled" | string;
+  landing_title?: string | null;
+  landing_description?: string | null;
+  landing_details?: string | null;
+  landing_cta_text?: string | null;
+  landing_published_at?: string | null;
   members_count: number;
   levels: CreatorProgramLevel[];
   criteria: CreatorProgramCriterion[];
@@ -459,8 +465,53 @@ export type CreatorProgram = {
   contents?: CreatorProgramContent[];
   level_metrics?: CreatorProgramLevelMetrics[];
   invites?: CreatorProgramInvite[];
+  applications?: CreatorProgramApplication[];
   preview?: boolean;
   viewer?: CreatorProgramRankingRow | null;
+};
+
+export type CreatorProgramApplication = {
+  id: number;
+  creator_id: number;
+  artistic_name: string | null;
+  instagram?: string | null;
+  status: string;
+  created_at: string | null;
+};
+
+export type CreatorProgramInviteCandidate = {
+  id: number;
+  artistic_name: string | null;
+  instagram?: string | null;
+};
+
+export type CreatorProgramLanding = {
+  id: number;
+  slug: string;
+  name: string;
+  subtitle: string | null;
+  company?: { id: number; name: string } | null;
+  logo_url: string | null;
+  banner_url: string | null;
+  primary_color: string;
+  button_color: string;
+  background_color: string;
+  landing_status: string;
+  landing_title: string | null;
+  landing_description: string | null;
+  landing_details: string | null;
+  landing_cta_text: string | null;
+  preview?: boolean;
+  levels: Array<{
+    id: number;
+    position: number;
+    name: string;
+    description: string | null;
+    entry_criterion: string | null;
+    delivery: string | null;
+    perk: string | null;
+    color: string;
+  }>;
 };
 
 export type CreatorCouponCreator = {

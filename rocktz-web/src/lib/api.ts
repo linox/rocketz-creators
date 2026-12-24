@@ -24,6 +24,8 @@ import type {
   CompanyProgram,
   CreatorProgram,
   CreatorProgramInvite,
+  CreatorProgramInviteCandidate,
+  CreatorProgramLanding,
   CompanyLandingSignup,
   CompanyLandingMetrics,
   CalendarEvent,
@@ -147,8 +149,20 @@ export const api = {
     laravelFetch<Item<CreatorProgram>>(`/creator-programs/${id}/criteria/${criterionId}`, { method: "PATCH", body: JSON.stringify(body) }),
   deleteCreatorProgramCriterion: (id: number, criterionId: number) =>
     laravelFetch<Item<CreatorProgram>>(`/creator-programs/${id}/criteria/${criterionId}`, { method: "DELETE" }),
+  creatorProgramInviteCandidates: (id: number) =>
+    laravelFetch<List<CreatorProgramInviteCandidate>>(`/creator-programs/${id}/invite-candidates`),
   addCreatorProgramMember: (id: number, body: unknown) =>
     laravelFetch<Item<CreatorProgram>>(`/creator-programs/${id}/members`, { method: "POST", body: JSON.stringify(body) }),
+  updateCreatorProgramLanding: (id: number, body: unknown) =>
+    laravelFetch<Item<CreatorProgram>>(`/creator-programs/${id}/landing`, { method: "PATCH", body: JSON.stringify(body) }),
+  publishCreatorProgramLanding: (id: number) =>
+    laravelFetch<Item<CreatorProgram>>(`/creator-programs/${id}/landing/publish`, { method: "POST" }),
+  disableCreatorProgramLanding: (id: number) =>
+    laravelFetch<Item<CreatorProgram>>(`/creator-programs/${id}/landing/disable`, { method: "POST" }),
+  publicCreatorProgramLanding: (slug: string) =>
+    laravelFetch<Item<CreatorProgramLanding>>(`/programs/${encodeURIComponent(slug)}/landing`),
+  applyCreatorProgramLanding: (slug: string) =>
+    laravelFetch<{ data: { id: number; status: string; program_id: number; program_name: string } }>(`/programs/${encodeURIComponent(slug)}/apply`, { method: "POST" }),
   creatorProgramInvites: () => laravelFetch<List<CreatorProgramInvite>>("/creator-program-invites"),
   acceptCreatorProgramInvite: (id: number) => laravelFetch<Item<CreatorProgramInvite>>(`/creator-program-invites/${id}/accept`, { method: "POST" }),
   declineCreatorProgramInvite: (id: number) => laravelFetch<Item<CreatorProgramInvite>>(`/creator-program-invites/${id}/decline`, { method: "POST" }),

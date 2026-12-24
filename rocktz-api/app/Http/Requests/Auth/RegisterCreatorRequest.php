@@ -27,6 +27,9 @@ class RegisterCreatorRequest extends FormRequest
             'landing_slug' => $this->filled('landing_slug')
                 ? CompanyLandingPage::normalizeSlug((string) $this->input('landing_slug'))
                 : null,
+            'program_slug' => $this->filled('program_slug')
+                ? \App\Models\CreatorProgram::normalizeSlug((string) $this->input('program_slug'))
+                : null,
         ]);
     }
 
@@ -65,6 +68,17 @@ class RegisterCreatorRequest extends FormRequest
                     app(CompanyLandingService::class)->publishedBySlug((string) $value);
                 } catch (\Throwable) {
                     $fail(__('auth.landing_unavailable'));
+                }
+            }],
+            'program_slug' => ['nullable', 'string', 'max:80', function (string $attribute, mixed $value, \Closure $fail) {
+                if (! filled($value)) {
+                    return;
+                }
+                $program = \App\Models\CreatorProgram::query()
+                    ->where('slug', \App\Models\CreatorProgram::normalizeSlug((string) $value))
+                    ->first();
+                if (! $program?->isLandingPublished()) {
+                    $fail(__('auth.creator_program_landing_unavailable'));
                 }
             }],
             'lgpd_accepted' => ['accepted'],
