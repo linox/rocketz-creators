@@ -147,7 +147,7 @@ export function CreatorProgramAdminMetrics({
                       />
                       <button
                         type="button"
-                        className="h-11 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white"
+                        className="h-11 rounded-xl bg-brand-primary px-4 text-sm font-bold text-white shadow-lg shadow-indigo-200 hover:bg-indigo-600"
                         onClick={async () => {
                           try {
                             const res = await api.addCreatorProgramMember(program.id, {

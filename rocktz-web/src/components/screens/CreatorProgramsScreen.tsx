@@ -170,7 +170,7 @@ function CreatorProgramsInner() {
               placeholder={template === "cricut_2027" ? t("creatorPrograms.nameOptional") : t("creatorPrograms.namePh")}
               className="h-11 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-brand-primary"
             />
-            <button type="submit" disabled={creating} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-primary px-4 text-sm font-bold text-white disabled:opacity-60">
+            <button type="submit" disabled={creating} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-primary px-6 text-sm font-bold text-white shadow-lg shadow-indigo-200 hover:bg-indigo-600 disabled:opacity-60">
               <Plus size={16} /> {t("creatorPrograms.create")}
             </button>
           </div>
@@ -182,39 +182,41 @@ function CreatorProgramsInner() {
       ) : visible.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-sm text-slate-500">{t("creatorPrograms.empty")}</p>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {visible.map((program) => (
-            <article key={program.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <div className="h-24" style={{ background: `linear-gradient(135deg, ${program.primary_color} 0%, ${program.button_color} 100%)` }}>
+            <article key={program.id} className="group flex h-full flex-col overflow-hidden rounded-[20px] border border-[#E2E8F0] bg-white shadow-sm transition-all hover:border-brand-primary hover:shadow-md">
+              <div className="relative aspect-video w-full overflow-hidden" style={{ background: `linear-gradient(135deg, ${program.primary_color} 0%, ${program.button_color} 100%)` }}>
                 {program.banner_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={program.banner_url} alt="" className="h-24 w-full object-cover" />
+                  <img src={program.banner_url} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
                 ) : null}
+                <span className="absolute top-3 left-3 rounded-full border border-white/20 bg-white/90 px-2.5 py-1 text-[10px] font-bold tracking-wider text-slate-700 uppercase">
+                  {t(`creatorPrograms.status.${program.status}`)}
+                </span>
               </div>
-              <div className="flex flex-col gap-3 p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">{program.company?.name}</p>
-                    <h2 className="mt-1 text-lg font-black text-slate-950">{program.name}</h2>
-                    {program.subtitle ? <p className="mt-1 text-sm text-slate-500">{program.subtitle}</p> : null}
-                  </div>
-                  <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-600">{t(`creatorPrograms.status.${program.status}`)}</span>
+              <div className="flex flex-1 flex-col gap-3 p-5">
+                <div>
+                  <p className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">{program.company?.name}</p>
+                  <h2 className="mt-1 text-[17px] font-bold text-[#0F172A] transition-colors group-hover:text-brand-primary">{program.name}</h2>
+                  {program.subtitle ? <p className="mt-1 text-sm text-slate-500">{program.subtitle}</p> : null}
                 </div>
                 <div className="flex flex-wrap gap-3 text-xs font-bold text-slate-500">
-                  <span className="inline-flex items-center gap-1"><Users size={13} /> {t("creatorPrograms.membersCount", { count: program.members_count })}</span>
-                  <span className="inline-flex items-center gap-1"><Trophy size={13} /> {t("creatorPrograms.levelsCount", { count: program.levels.length })}</span>
-                  {isCreator ? null : <span className="inline-flex items-center gap-1"><Sparkles size={13} /> {t("creatorPrograms.criteriaCount", { count: program.levels.reduce<number>((total, level) => total + (level.criteria?.length ?? 0), 0) || program.criteria.length })}</span>}
+                  <span className="inline-flex items-center gap-1"><Users size={13} className="text-brand-primary" /> {t("creatorPrograms.membersCount", { count: program.members_count })}</span>
+                  <span className="inline-flex items-center gap-1"><Trophy size={13} className="text-brand-primary" /> {t("creatorPrograms.levelsCount", { count: program.levels.length })}</span>
+                  {isCreator ? null : <span className="inline-flex items-center gap-1"><Sparkles size={13} className="text-brand-primary" /> {t("creatorPrograms.criteriaCount", { count: program.levels.reduce<number>((total, level) => total + (level.criteria?.length ?? 0), 0) || program.criteria.length })}</span>}
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  <Link href={isCreator ? creatorProgramPath(program.slug) : `/creator-programs/${program.id}`} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white">
-                    {isCreator ? t("creatorPrograms.openBoard") : t("creatorPrograms.openAdminDash")}
+              </div>
+              <div className="flex items-center justify-between gap-2 border-t border-[#F1F5F9] bg-[#F8FAFC] px-5 py-3.5">
+                {program.status === "published" && !isCreator ? (
+                  <Link href={creatorProgramPath(program.slug)} className="text-[11px] font-bold text-slate-500 hover:text-slate-800">
+                    {t("creatorPrograms.openCreatorBoard")}
                   </Link>
-                  {program.status === "published" && !isCreator ? (
-                    <Link href={creatorProgramPath(program.slug)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700">
-                      {t("creatorPrograms.openCreatorBoard")}
-                    </Link>
-                  ) : null}
-                </div>
+                ) : (
+                  <span />
+                )}
+                <Link href={isCreator ? creatorProgramPath(program.slug) : `/creator-programs/${program.id}`} className="text-[11px] font-bold tracking-wider text-brand-primary uppercase hover:underline">
+                  {isCreator ? t("creatorPrograms.openBoard") : t("creatorPrograms.openAdminDash")} →
+                </Link>
               </div>
             </article>
           ))}

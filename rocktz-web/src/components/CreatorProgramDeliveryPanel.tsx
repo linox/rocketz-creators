@@ -61,7 +61,7 @@ export function CreatorProgramDeliveryPanel({
           <h2 className="text-lg font-black text-slate-950">{t("creatorPrograms.recurringTitle")}</h2>
           <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.recurringHint")}</p>
           {level.recurring_contract_id ? (
-            <Link href={`/recurring/${level.recurring_contract_id}`} className="mt-4 inline-flex rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white">
+            <Link href={`/recurring/${level.recurring_contract_id}`} className="mt-4 inline-flex rounded-xl bg-brand-primary px-4 py-2 text-sm font-bold text-white shadow-lg shadow-indigo-200 hover:bg-indigo-600">
               {level.recurring_contract_title || t("creatorPrograms.openRecurring")}
             </Link>
           ) : (
@@ -90,7 +90,7 @@ export function CreatorProgramDeliveryPanel({
                 placeholder={t("creatorPrograms.contentUrlPh")}
                 className="h-11 flex-1 rounded-xl border border-slate-200 px-4 text-sm"
               />
-              <button type="submit" disabled={saving} className="h-11 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white disabled:opacity-60">
+              <button type="submit" disabled={saving} className="h-11 rounded-xl bg-brand-primary px-4 text-sm font-bold text-white shadow-lg shadow-indigo-200 hover:bg-indigo-600 disabled:opacity-60">
                 {t("creatorPrograms.sendContent")}
               </button>
             </form>

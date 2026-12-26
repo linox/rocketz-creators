@@ -396,7 +396,7 @@ export function CreatorProgramLevelsEditor({
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       {categoryLevel ? (
         <div>
-          <button type="button" className="text-xs font-bold text-slate-500" onClick={() => setCategoryLevelId(null)}>
+          <button type="button" className="text-xs font-bold text-slate-500 hover:text-brand-primary" onClick={() => setCategoryLevelId(null)}>
             {t("creatorPrograms.backToLevels")}
           </button>
           <h2 className="mt-2 text-lg font-black text-slate-950">{t("creatorPrograms.levelCategoriesConfigTitle", { level: categoryLevel.name })}</h2>
@@ -407,7 +407,7 @@ export function CreatorProgramLevelsEditor({
                 <h3 className="text-sm font-black text-slate-950">{t("creatorPrograms.levelChallengesTitle")}</h3>
                 <p className="mt-1 text-xs text-slate-500">{t("creatorPrograms.levelCategoriesChallengeHint")}</p>
               </div>
-              <button type="button" className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white" onClick={() => openChallenge(categoryLevel)}>{t("creatorPrograms.launchLevelChallenge")}</button>
+              <button type="button" className="rounded-xl bg-brand-primary px-3 py-2 text-xs font-bold text-white hover:bg-indigo-600" onClick={() => openChallenge(categoryLevel)}>{t("creatorPrograms.launchLevelChallenge")}</button>
             </div>
             <ChallengeList items={categoryLevel.challenges ?? []} />
           </div>
@@ -429,8 +429,8 @@ export function CreatorProgramLevelsEditor({
                     </Field>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <button type="button" className="rounded-lg bg-brand-primary px-3 py-2 text-xs font-bold text-white" onClick={() => void saveCategory(categoryLevel, category)}>{t("creatorPrograms.saveCategory")}</button>
-                    <button type="button" className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white" onClick={() => openChallenge(categoryLevel, category)}>{t("creatorPrograms.launchCategoryChallenge")}</button>
+                    <button type="button" className="rounded-xl bg-brand-primary px-3 py-2 text-xs font-bold text-white hover:bg-indigo-600" onClick={() => void saveCategory(categoryLevel, category)}>{t("creatorPrograms.saveCategory")}</button>
+                    <button type="button" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-brand-primary hover:text-brand-primary" onClick={() => openChallenge(categoryLevel, category)}>{t("creatorPrograms.launchCategoryChallenge")}</button>
                     <button type="button" className="text-xs font-bold text-rose-700" onClick={() => void removeCategory(categoryLevel, category)}>{t("creatorPrograms.removeCategory")}</button>
                   </div>
                   {(category.challenges ?? []).length > 0 ? (
@@ -456,7 +456,7 @@ export function CreatorProgramLevelsEditor({
                 <textarea value={newCategoryDraft.briefing} onChange={(event) => setNewCategories((current) => ({ ...current, [categoryLevel.id]: { ...newCategoryDraft, briefing: event.target.value } }))} placeholder={t("creatorPrograms.categoryBriefingPh")} className="min-h-24 rounded-xl border border-slate-200 px-4 py-3 text-sm" />
               </Field>
             </div>
-            <button type="button" className="mt-3 inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white" onClick={() => void addCategory(categoryLevel)}>
+            <button type="button" className="mt-3 inline-flex items-center gap-1 rounded-xl bg-brand-primary px-3 py-2 text-xs font-bold text-white hover:bg-indigo-600" onClick={() => void addCategory(categoryLevel)}>
               <Plus size={14} /> {t("creatorPrograms.addCategory")}
             </button>
           </div>
@@ -503,7 +503,7 @@ export function CreatorProgramLevelsEditor({
                     <input value={String(levelValue(level, "perk") ?? "")} onChange={(event) => setLevelDrafts((current) => ({ ...current, [level.id]: { ...current[level.id], perk: event.target.value } }))} placeholder={t("creatorPrograms.perkPh")} className="h-11 rounded-xl border border-slate-200 px-4 text-sm" />
                   </Field>
                 </div>
-                <button type="button" className="mt-3 h-10 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white" onClick={() => void saveLevel(level)}>{t("creatorPrograms.saveLevel")}</button>
+                <button type="button" className="mt-3 h-10 rounded-xl bg-brand-primary px-4 text-xs font-bold text-white hover:bg-indigo-600" onClick={() => void saveLevel(level)}>{t("creatorPrograms.saveLevel")}</button>
 
                 <div className="mt-5 rounded-2xl bg-slate-50 p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -511,7 +511,7 @@ export function CreatorProgramLevelsEditor({
                       <h4 className="text-sm font-black text-slate-950">{t("creatorPrograms.levelCategoriesTitle")}</h4>
                       <p className="mt-1 text-xs text-slate-500">{t("creatorPrograms.levelCategoriesSummaryHint")}</p>
                     </div>
-                    <button type="button" className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white" onClick={() => setCategoryLevelId(level.id)}>
+                    <button type="button" className="rounded-xl bg-brand-primary px-3 py-2 text-xs font-bold text-white hover:bg-indigo-600" onClick={() => setCategoryLevelId(level.id)}>
                       {t("creatorPrograms.configureCategories")}
                     </button>
                   </div>
@@ -538,7 +538,7 @@ export function CreatorProgramLevelsEditor({
                         <div key={criterion.id} className="rounded-xl border border-slate-200 bg-white p-3">
                           <CriterionFields draft={draft} onChange={(next) => setCriterionDrafts((current) => ({ ...current, [criterion.id]: next }))} />
                           <div className="mt-3 flex flex-wrap gap-2">
-                            <button type="button" className="rounded-lg bg-brand-primary px-3 py-2 text-xs font-bold text-white" onClick={() => void saveCriterion(level, criterion)}>{t("creatorPrograms.saveCriterion")}</button>
+                            <button type="button" className="rounded-xl bg-brand-primary px-3 py-2 text-xs font-bold text-white hover:bg-indigo-600" onClick={() => void saveCriterion(level, criterion)}>{t("creatorPrograms.saveCriterion")}</button>
                             <button type="button" className="text-xs font-bold text-rose-700" onClick={() => void removeCriterion(criterion)}>{t("creatorPrograms.removeCriterion")}</button>
                           </div>
                         </div>
@@ -550,7 +550,7 @@ export function CreatorProgramLevelsEditor({
                     <div className="mt-3">
                       <CriterionFields draft={newDraft} onChange={(next) => setNewCriteria((current) => ({ ...current, [level.id]: next }))} />
                     </div>
-                    <button type="button" className="mt-3 inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white" onClick={() => void addCriterion(level)}>
+                    <button type="button" className="mt-3 inline-flex items-center gap-1 rounded-xl bg-brand-primary px-3 py-2 text-xs font-bold text-white hover:bg-indigo-600" onClick={() => void addCriterion(level)}>
                       <Plus size={14} /> {t("creatorPrograms.addCriterion")}
                     </button>
                   </div>

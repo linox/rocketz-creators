@@ -53,10 +53,10 @@ function Shortcut({
   onClick?: () => void;
   href?: string;
 }) {
-  const className = "flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-slate-300 hover:bg-slate-50";
+  const className = "flex h-full flex-col rounded-2xl border border-[#E2E8F0] bg-white p-4 text-left shadow-sm transition hover:border-brand-primary hover:shadow-md";
   const body = (
     <>
-      <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white">{icon}</span>
+      <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-brand-primary text-white shadow-sm shadow-indigo-200">{icon}</span>
       <span className="mt-3 text-sm font-black text-slate-950">{title}</span>
       <span className="mt-1 text-xs font-medium text-slate-500">{hint}</span>
     </>
@@ -124,7 +124,7 @@ export function CreatorProgramAdminDashboard({
               type="button"
               disabled={syncing}
               onClick={onSyncHashtags}
-              className="h-11 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white disabled:opacity-60"
+              className="h-11 rounded-xl bg-brand-primary px-4 text-sm font-bold text-white shadow-lg shadow-indigo-200 hover:bg-indigo-600 disabled:opacity-60"
             >
               {t("creatorPrograms.syncHashtags")}
             </button>
@@ -158,7 +158,7 @@ export function CreatorProgramAdminDashboard({
             <h2 className="text-lg font-black text-slate-950">{t("creatorPrograms.adminDash.deliveryTitle")}</h2>
             <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.adminDash.deliveryHint", { month: monthLabel })}</p>
           </div>
-          <button type="button" onClick={() => onOpenSetup("delivery")} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700">
+          <button type="button" onClick={() => onOpenSetup("delivery")} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-brand-primary hover:text-brand-primary">
             {t("creatorPrograms.adminDash.editDelivery")}
           </button>
         </div>
@@ -235,7 +235,7 @@ export function CreatorProgramAdminDashboard({
             <h2 className="text-lg font-black text-slate-950">{t("creatorPrograms.adminDash.hashtagTitle")}</h2>
             <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.adminDash.hashtagHint")}</p>
           </div>
-          <button type="button" onClick={onOpenMetrics} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700">
+          <button type="button" onClick={onOpenMetrics} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-brand-primary hover:text-brand-primary">
             {t("creatorPrograms.adminDash.seeAllMetrics")}
           </button>
         </div>
@@ -299,7 +299,7 @@ export function CreatorProgramAdminDashboard({
               <h2 className="text-lg font-black text-slate-950">{t("creatorPrograms.adminDash.peopleTitle")}</h2>
               <p className="mt-1 text-sm text-slate-500">{t("creatorPrograms.adminDash.peopleHint")}</p>
             </div>
-            <button type="button" onClick={onOpenPeople} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700">
+            <button type="button" onClick={onOpenPeople} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-brand-primary hover:text-brand-primary">
               {t("creatorPrograms.adminDash.seeAllPeople")}
             </button>
           </div>
@@ -370,7 +370,7 @@ export function CreatorProgramAdminDashboard({
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-black text-slate-950">{t("creatorPrograms.adminDash.pendingTitle")}</h2>
-              <button type="button" onClick={onOpenPeople} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700">
+              <button type="button" onClick={onOpenPeople} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-brand-primary hover:text-brand-primary">
                 {t("creatorPrograms.adminDash.seeAllPeople")}
               </button>
             </div>

@@ -268,19 +268,19 @@ function ManageInner() {
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
+      <header className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
         <div>
-          <Link href="/creator-programs" className="text-xs font-bold text-slate-500">{t("creatorPrograms.back")}</Link>
-          <h1 className="mt-1 text-2xl font-black text-slate-950">{program.name}</h1>
-          <p className="text-sm text-slate-500">{program.company?.name} · {t(`creatorPrograms.status.${program.status}`)}</p>
+          <Link href="/creator-programs" className="text-xs font-bold text-slate-500 hover:text-brand-primary">{t("creatorPrograms.back")}</Link>
+          <h1 className="m-0 mt-1 text-xl font-bold text-[#0F172A] sm:text-[28px]">{program.name}</h1>
+          <p className="mt-1 text-[14px] text-[#64748B]">{program.company?.name} · {t(`creatorPrograms.status.${program.status}`)}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href={creatorProgramPath(program.slug)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700">{t("creatorPrograms.openCreatorBoard")}</Link>
+          <Link href={creatorProgramPath(program.slug)} className="inline-flex h-11 items-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 hover:border-brand-primary hover:text-brand-primary">{t("creatorPrograms.openCreatorBoard")}</Link>
           {program.landing_status === "published" ? (
-            <Link href={creatorProgramLandingPath(program.slug)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700">{t("creatorPrograms.openLanding")}</Link>
+            <Link href={creatorProgramLandingPath(program.slug)} className="inline-flex h-11 items-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 hover:border-brand-primary hover:text-brand-primary">{t("creatorPrograms.openLanding")}</Link>
           ) : null}
           {isPublished ? (
-            <button type="button" className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700" onClick={async () => {
+            <button type="button" className="inline-flex h-11 items-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 hover:border-brand-primary hover:text-brand-primary" onClick={async () => {
               try {
                 const res = await api.disableCreatorProgram(program.id);
                 applyProgram(res.data);
@@ -291,12 +291,12 @@ function ManageInner() {
               }
             }}>{t("creatorPrograms.disable")}</button>
           ) : (
-            <button type="button" className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white" onClick={() => void publishProgram()}>{t("creatorPrograms.publish")}</button>
+            <button type="button" className="inline-flex h-11 items-center rounded-xl bg-brand-primary px-4 text-xs font-bold text-white shadow-lg shadow-indigo-200 hover:bg-indigo-600" onClick={() => void publishProgram()}>{t("creatorPrograms.publish")}</button>
           )}
         </div>
       </header>
 
-      <div className="flex gap-2 overflow-x-auto">
+      <div className="flex items-center gap-2 overflow-x-auto border-b border-slate-200 pb-1">
         {(["overview", "people", "metrics", "setup"] as const).map((tab) => (
           <button
             key={tab}
@@ -305,7 +305,7 @@ function ManageInner() {
               setManageTab(tab);
               if (tab === "setup") setSetupStep("visual");
             }}
-            className={`rounded-xl px-4 py-2 text-xs font-bold ${manageTab === tab ? "bg-slate-900 text-white" : "border border-slate-200 bg-white text-slate-700"}`}
+            className={`relative flex cursor-pointer items-center gap-2 px-3 pb-3.5 text-sm font-bold whitespace-nowrap transition-all ${manageTab === tab ? "border-b-2 border-brand-primary text-brand-primary" : "text-slate-500 hover:text-slate-800"}`}
           >
             {t(`creatorPrograms.manageTabs.${tab}`)}
           </button>
@@ -448,7 +448,7 @@ function ManageInner() {
             <Select2Field theme="light" placeholder={t("creatorPrograms.levelPh")} value={levelId} options={program.levels.map((level) => ({ value: String(level.id), label: level.name }))} onChange={setLevelId} />
           </div>
           <textarea value={inviteNote} onChange={(event) => setInviteNote(event.target.value)} placeholder={t("creatorPrograms.inviteNotePh")} className="min-h-20 rounded-xl border border-slate-200 px-4 py-3 text-sm" />
-          <button type="submit" className="h-11 w-fit rounded-xl bg-slate-900 px-4 text-sm font-bold text-white">{t("creatorPrograms.addMember")}</button>
+          <button type="submit" className="h-11 w-fit rounded-xl bg-brand-primary px-4 text-sm font-bold text-white shadow-lg shadow-indigo-200 hover:bg-indigo-600">{t("creatorPrograms.addMember")}</button>
         </form>
         {(program.invites ?? []).filter((invite) => invite.status === "pending" || invite.status === "negotiating").length > 0 ? (
           <div className="mt-5 rounded-2xl bg-slate-50 p-4">
@@ -486,7 +486,7 @@ function ManageInner() {
                     <p className="text-sm font-black text-slate-900">@{application.artistic_name}</p>
                     {application.instagram ? <p className="text-xs text-slate-500">@{application.instagram}</p> : null}
                   </div>
-                  <button type="button" className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white" onClick={async () => {
+                  <button type="button" className="rounded-xl bg-brand-primary px-3 py-2 text-xs font-bold text-white hover:bg-indigo-600" onClick={async () => {
                     try {
                       const res = await api.addCreatorProgramMember(program.id, {
                         creator_id: application.creator_id,
@@ -526,7 +526,7 @@ function ManageInner() {
                   </p>
                 </div>
                 {member.next_level_id && !openInviteIds.has(member.creator_id) ? (
-                  <button type="button" className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white" onClick={async () => {
+                  <button type="button" className="rounded-xl bg-brand-primary px-3 py-2 text-xs font-bold text-white hover:bg-indigo-600" onClick={async () => {
                     if (!member.ready_for_invite) {
                       const ok = await alertConfirm(t("creatorPrograms.inviteAnywayTitle"), t("creatorPrograms.inviteAnywayText"));
                       if (!ok) return;
@@ -724,7 +724,7 @@ function ManageInner() {
           <button
             type="button"
             disabled={syncing}
-            className="h-11 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white disabled:opacity-60"
+            className="h-11 rounded-xl bg-brand-primary px-4 text-sm font-bold text-white shadow-lg shadow-indigo-200 hover:bg-indigo-600 disabled:opacity-60"
             onClick={() => void syncHashtags()}
           >
             {t("creatorPrograms.syncHashtags")}
@@ -739,7 +739,7 @@ function ManageInner() {
             <button
               type="button"
               disabled={syncing}
-              className="h-11 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white disabled:opacity-60"
+              className="h-11 rounded-xl bg-brand-primary px-4 text-sm font-bold text-white shadow-lg shadow-indigo-200 hover:bg-indigo-600 disabled:opacity-60"
               onClick={() => void syncHashtags()}
             >
               {t("creatorPrograms.syncHashtags")}
@@ -791,7 +791,7 @@ function ManageInner() {
             <p className="rounded-xl bg-slate-50 p-4 text-sm font-bold text-slate-700">{t("creatorPrograms.reviewLevels", { count: program.levels.length })}</p>
             <p className="rounded-xl bg-slate-50 p-4 text-sm font-bold text-slate-700">{t("creatorPrograms.reviewCriteria", { count: criteriaCount })}</p>
           </div>
-          <button type="button" className="mt-4 h-11 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white" onClick={() => void publishProgram()}>{t("creatorPrograms.publish")}</button>
+          <button type="button" className="mt-4 h-11 rounded-xl bg-brand-primary px-4 text-sm font-bold text-white shadow-lg shadow-indigo-200 hover:bg-indigo-600" onClick={() => void publishProgram()}>{t("creatorPrograms.publish")}</button>
         </section>
       ) : null}
 
